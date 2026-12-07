@@ -3,8 +3,8 @@ CREATE TABLE Plan (
     planName VARCHAR2(30) NOT NULL,
     monthlyFee NUMBER(8,2) NOT NULL CHECK (monthlyFee >= 0),
     reservationLimit NUMBER(5,2) NOT NULL CHECK (reservationLimit >= 0),
-    pricePerkWhLvl2 NUMBER(6,4) NOT NULL CHECK (pricePerkWhLvl2 >= 0),
-    pricePerkWhDC NUMBER(6,4) NOT NULL CHECK (pricePerkWhDC >= 0)
+    pricePerKWhLvl2 NUMBER(6,4) NOT NULL CHECK (pricePerKWhLvl2 >= 0),
+    pricePerKWhDC NUMBER(6,4) NOT NULL CHECK (pricePerKWhDC >= 0)
 );
 
 CREATE TABLE Station (
@@ -28,7 +28,7 @@ CREATE TABLE Driver (
     sName VARCHAR2(50) NOT NULL,
     phone VARCHAR2(20) NOT NULL,
     registrationDate DATE NOT NULL,
-    weeklyReservationHours NUMBER(5,2) CHECK (weeklyReservationHours >= 0),
+    weeklyReservationHours NUMBER(5,2) DEFAULT 0 CHECK (weeklyReservationHours >= 0),
     planID NUMBER(8) NOT NULL,
     CONSTRAINT fk_plan_id FOREIGN KEY (planID) REFERENCES Plan(planID)
 );
@@ -40,7 +40,9 @@ CREATE TABLE Vehicle (
     yr NUMBER(4) CHECK (yr BETWEEN 1990 AND 2026),
     licensePlate VARCHAR2(15) NOT NULL,
     batteryCapacity NUMBER(6,2) NOT NULL CHECK (batteryCapacity > 0),
-    connectorType VARCHAR2(10)  NOT NULL CHECK (connectorType IN ('J1772','CCS','NACS','CHAdeMO'))
+    connectorType VARCHAR2(10)  NOT NULL CHECK (connectorType IN ('J1772','CCS','NACS','CHAdeMO')),
+    driverEmail VARCHAR2(100) NOT NULL,
+    CONSTRAINT fk_vehicle_driver FOREIGN KEY (driverEmail) REFERENCES Driver(email)
 );
 
 CREATE TABLE Charger (
@@ -51,7 +53,7 @@ CREATE TABLE Charger (
     modelName VARCHAR2(50) NOT NULL,
     installationDate DATE NOT NULL,
     stationID NUMBER(6) NOT NULL,
-    CONSTRAINT fk_stationID_ticket REFERENCES (stationID) ON Station(stationID)
+    CONSTRAINT fk_stationID_ticket FOREIGN KEY (stationID) REFERENCES Station(stationID)
 );
 
 
@@ -70,7 +72,7 @@ CREATE TABLE Reservation (
 );
 
 
-CREATE TABLE Session (
+CREATE TABLE ChargingSession (
     chargerID NUMBER(8) NOT NULL,
     startTime DATE NOT NULL,
     endTime DATE,
@@ -81,8 +83,8 @@ CREATE TABLE Session (
     resStartTime DATE,
     PRIMARY KEY (chargerID, startTime),
     CONSTRAINT fk_session_charger FOREIGN KEY (chargerID) REFERENCES Charger(chargerID),
-    CONSTRAINT fk_vin_vehicle FOREIGN KEY (vinNumber) REFERENCES Vehicle(vinNumber),
-    CONSTRAINT fk_session_res FOREIGN KEY (resDriverEmail, resStartTime) REFERENCES Reservation(driverEmaill, startTime),
+    CONSTRAINT fk_session_vehicle FOREIGN KEY (vinNumber) REFERENCES Vehicle(vinNumber),
+    CONSTRAINT fk_session_res FOREIGN KEY (resDriverEmail, resStartTime) REFERENCES Reservation(driverEmail, startTime),
     CONSTRAINT ck_session_times CHECK (endTime IS NULL OR endTime > startTime)
 );
 
@@ -98,7 +100,7 @@ CREATE TABLE Bill (
     paymentDate DATE,
     driverEmail VARCHAR2(100) NOT NULL,
     PRIMARY KEY (chargerID, sessionStartTime),
-    CONSTRAINT fk_email_driver FOREIGN KEY (driverEmail) REFERENCES Driver(email)
+    CONSTRAINT fk_bill_driver FOREIGN KEY (driverEmail) REFERENCES Driver(email)
 );
 
 
@@ -109,10 +111,11 @@ CREATE TABLE MaintenanceTicket (
     ticketID NUMBER(8) NOT NULL,
     issueCategory VARCHAR2(30) NOT NULL,
     openDate DATE,
-    resolutionDate DATE NOT NULL,
+    resolutionDate DATE,
     repairNotes VARCHAR2(400),
-    PRIMARY KEY (chargerID, ticketID),
     technicianID NUMBER(8) NOT NULL,
-    CONSTRAINT fk_techID_tech FOREIGN KEY (technicianID) ON Technician(technicianID)
+    PRIMARY KEY (chargerID, ticketID),
+    CONSTRAINT fk_ticket_charger FOREIGN KEY (chargerID) REFERENCES Charger(chargerID),
+    CONSTRAINT fk_techID_tech FOREIGN KEY (technicianID) REFERENCES Technician(technicianID)
 );
 
