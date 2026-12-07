@@ -71,7 +71,7 @@ public class SqlDml {
 							+ "JOIN " + TABLE_PREFIX + "Driver ON " + TABLE_PREFIX + "Driver.planID = " + TABLE_PREFIX + "Plan.planID "
 							+ "WHERE email = '" + driverEmail + "'";
 		
-		String currentReservationsSQL = "SELECT reservationCnt "
+		String currentReservationsSQL = "SELECT weeklyReservationHours "
 										+ "FROM " + TABLE_PREFIX + "Driver "
 										+ "WHERE email = '" + driverEmail + "'";
 		
@@ -88,15 +88,15 @@ public class SqlDml {
 		String overlappingReservationsSQL = "SELECT COUNT(*) "
 											+ "FROM " + TABLE_PREFIX + "Reservation "
 											+ "WHERE chargerID = " + chargerID 
-											+ " AND startTime < TO_TIMESTAMP('" + endTimeStr + "', 'YYYY-MM-DD HH24:MI')" 
-											+ " AND endTime > TO_TIMESTAMP('" + startTimeStr + "', 'YYYY-MM-DD HH24:MI')";
+											+ " AND startTime < TO_DATE('" + endTimeStr + "', 'YYYY-MM-DD HH24:MI')" 
+											+ " AND endTime > TO_DATE('" + startTimeStr + "', 'YYYY-MM-DD HH24:MI')";
 		
 		String insertSQL = "INSERT INTO " + TABLE_PREFIX + "Reservation "
-							+ "VALUES ('" + driverEmail + "', TO_TIMESTAMP('" + startTimeStr + "', 'YYYY-MM-DD HH24:MI'), " 
-							+ "TO_TIMESTAMP('" + endTimeStr + "', 'YYYY-MM-DD HH24:MI'), " + chargerID + ", '" + vinNumber + "') ";
+							+ "VALUES ('" + driverEmail + "', TO_DATE('" + startTimeStr + "', 'YYYY-MM-DD HH24:MI'), " 
+							+ "TO_DATE('" + endTimeStr + "', 'YYYY-MM-DD HH24:MI'), " + chargerID + ", '" + vinNumber + "') ";
 		
 		String updateDriverHoursSQL = "UPDATE " + TABLE_PREFIX + "Driver"
-									+ " SET reservationCnt = reservationCnt + " + requestedHours
+									+ " SET weeklyReservationHours = weeklyReservationHours + " + requestedHours
 									+ " WHERE email = '" + driverEmail + "'";
 		
 		// check if planLimit allows for more reservations
