@@ -28,7 +28,7 @@ CREATE TABLE Driver (
     sName VARCHAR2(50) NOT NULL,
     phone VARCHAR2(20) NOT NULL,
     registrationDate DATE NOT NULL,
-    reservationCnt INT CHECK (reservationCnt >= 0),
+    weeklyReservationHours NUMBER(5,2) CHECK (reservationCnt >= 0),
     planID NUMBER(8) NOT NULL,
     CONSTRAINT fk_plan_id FOREIGN KEY (planID) REFERENCES Plan(planID)
 );

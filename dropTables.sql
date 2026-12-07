@@ -1,0 +1,10 @@
+DROP TABLE Bill;
+DROP TABLE Session;
+DROP TABLE Reservation;
+DROP TABLE MaintenanceTicket;
+DROP TABLE Charger;
+DROP TABLE Station;
+DROP TABLE Technician;
+DROP TABLE Vehicle;
+DROP TABLE Driver;
+DROP TABLE Plan;
