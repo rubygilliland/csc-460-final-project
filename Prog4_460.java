@@ -1,8 +1,8 @@
 // This is the final prog
 
 import java.sql.*;
-import java.util.ArrayList;
-import java.util.Scanner;
+import java.util.*;
+
 
 public class Prog4_460 {
 	// magic lectura -> aloe access spell
@@ -13,9 +13,7 @@ public class Prog4_460 {
 	private static final String DEFAULT_PASS = "****";
 	
 	private static final String TABLE_PREFIX = "rubygilliland";
-	
-	private static Map<Integer, Runnable> numsToMethods; 
-		
+			
 	public static void main(String[] args) {
 		// if no args are given, default to my Oracle user and pass
 		String user = DEFAULT_USER;
@@ -66,21 +64,31 @@ public class Prog4_460 {
 				try {
 					intFunctionQueryNum = Integer.parseInt(functionQueryNum);
 					
-					if (intFunctionQueryNum < 1 || intFunctionQueryNum > 15) {
-						System.out.println("\nInvalid selection. Please enter an option from 1 to 15.\n");
-					}
+					switch (intFunctionQueryNum) {
+					case 1:  SqlDml.registerDriver(dbconn, scanner); break;
+					case 2:  SqlDml.registerVehicle(dbconn, scanner); break;
+					case 3:  SqlDml.createReservation(dbconn, scanner); break;
+					case 4:  System.out.println("DeleteAReservation"); break;
+					case 5:  System.out.println("StartAChargingSession"); break;
+					case 6:  System.out.println("EndAChargingSession"); break;
+					case 7:  System.out.println("RecordAPayment"); break;
+					case 8:  System.out.println("UpdateChargingRates"); break;
+					case 9:  System.out.println("OpenAMaintenanceTicket"); break;
+					case 10: System.out.println("ResolveAMaintenanceTicket"); break;
+					case 11: System.out.println("QueryOne"); break;
+					case 12: System.out.println("QueryTwo"); break;
+					case 13: System.out.println("QueryThree"); break;
+					case 14: System.out.println("QueryFour"); break;
+					
+					// entering 15 allows user to quit program
+					case 15:
+						System.out.println("\nExiting Application...");
+						running = false;
+						break;
+				}
 				} catch (NumberFormatException e) {
 					
 					System.out.println("\nInvalid selection. Please enter an option from 1 to 15.\n");
-				}
-				// entering 15 allows user to quit program
-				if (intFunctionQueryNum == 15) {
-					System.out.println("\nExiting Application...");
-					running = false;
-					break;
-				} else {
-					Runnable method = numsToMethods.get(intFunctionQueryNum);
-					method.run();
 				}
 	          		
 			}
@@ -109,44 +117,6 @@ public class Prog4_460 {
 			} catch (SQLException e) {
 				System.err.println("Warning: Error closing database connection: " + e.getMessage());
 			}
-		}
-	}
-	
-	/*
-	 * populateNumsToMethods()
-	 * 
-	 * Purpose:
-	 * 
-	 * Pre-conditions:
-	 * 
-	 * Post-conditions:
-	 * 
-	 * Parameters:
-	 * 
-	 * Returns: void.
-	 */
-	
-	public static void populateNumsToMethods() {
-		numsToMethods = new Map<Integer, Runnable>();
-		ArrayList<Runnable> methods = new ArrayList<Runnable>();
-		
-		methods.add(null); // RegisterADriver
-		methods.add(null); // RegisterAVehicle
-		methods.add(null); // CreateAReservation
-		methods.add(null); // DeleteAReservation
-		methods.add(null); // StartAChargingSession
-		methods.add(null); // EndAChargingSession
-		methods.add(null); // RecordAPayment
-		methods.add(null); // UpdateChargingRates
-		methods.add(null); // OpenAMaintenanceTicket
-		methods.add(null); // ResolveAMaintenanceTicket
-		methods.add(null); // QueryOne
-		methods.add(null); // QueryTwo
-		methods.add(null); // QueryThree
-		methods.add(null); // QueryFour
-
-		for (int i = 0; i < 14; i++) {
-			numsToMethods.put(i + 1, methods.get(i));
 		}
 	}
 	
