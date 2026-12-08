@@ -34,9 +34,6 @@ public class SqlDml {
 		System.out.print("Driver Email: ");
 		String driverEmail = scanner.nextLine().trim();
 		
-		System.out.print("\nVehicle VIN: ");
-		String vinNumber = scanner.nextLine().trim();
-		
 		System.out.print("\nCharger ID: ");
 		
 		Integer chargerID = null;
@@ -47,6 +44,37 @@ public class SqlDml {
 			System.out.println("Invalid chargerID input. Please input a number");
 			return;
 		}
+		
+		String driverVehiclesSQL = "SELECT vinNumber, make, model, connectorType "
+					                + "FROM " + TABLE_PREFIX + "Vehicle "
+					                + "WHERE driverEmail = '" + driverEmail + "'";
+		
+		QueryResult driverVehiclesQueryRes = executeQuery(dbconn, driverVehiclesSQL);
+		if ((driverVehiclesQueryRes == null) || driverVehiclesQueryRes.rows.isEmpty()) {
+			System.out.println("You have no registered vehicles. Please register a vehicle before making a reservation.");
+			return;
+		}
+		
+		modifiedPrintResults(driverVehiclesQueryRes);
+		System.out.print("\nPlease enter the number of the vehicle you would like to make a reservation for: ");
+		
+		String strSelectedVehicle = scanner.nextLine().trim();
+		
+		int selectedVehicle;
+		try {
+			selectedVehicle = Integer.parseInt(strSelectedVehicle);
+		} catch (NumberFormatException e) {
+			System.out.println("\nInvalid selection. Please enter an option from the list of reservations.\n");
+			return;
+		}
+		
+		if (selectedVehicle < 1 || selectedVehicle > driverVehiclesQueryRes.rows.size()) {
+			System.out.println("\nInvalid selection. Please enter an option from the list of vehicles.\n");
+			return;
+		}
+		
+		String selectedVinNumber = driverVehiclesQueryRes.rows.get(selectedVehicle - 1)[0];
+		String vehicleConnectorType = driverVehiclesQueryRes.rows.get(selectedVehicle - 1)[3];
 		
 		Timestamp startTime = promptTimestamp(scanner, "Start Time");
 		Timestamp endTime = promptTimestamp(scanner, "End Time");
@@ -76,11 +104,9 @@ public class SqlDml {
 										+ "FROM " + TABLE_PREFIX + "Driver "
 										+ "WHERE email = '" + driverEmail + "'";
 		
-		String connectorTypeSQL = "SELECT " + TABLE_PREFIX + "Vehicle.connectorType, " + TABLE_PREFIX + "Charger.connectorType "
-										+ "FROM " + TABLE_PREFIX + "Vehicle, " + TABLE_PREFIX + "Charger "
-										+ "WHERE " + TABLE_PREFIX + "Vehicle.vinNumber = '" + vinNumber + "' "
-										+ " AND " + TABLE_PREFIX + "Charger.chargerID = " + chargerID
-										+ " AND " + TABLE_PREFIX + "Vehicle.driverEmail = '" + driverEmail + "'";
+		String connectorTypeSQL = "SELECT " + TABLE_PREFIX + "Charger.connectorType "
+										+ "FROM " + TABLE_PREFIX + "Charger "
+										+ "WHERE " + TABLE_PREFIX + "Charger.chargerID = " + chargerID;	
 		
 		String maintenanceStatusSQL = "SELECT COUNT(*) "
 									+ "FROM " + TABLE_PREFIX + "MaintenanceTicket "
@@ -94,7 +120,7 @@ public class SqlDml {
 		
 		String insertSQL = "INSERT INTO " + TABLE_PREFIX + "Reservation "
 							+ "VALUES ('" + driverEmail + "', TO_DATE('" + startTimeStr + "', 'YYYY-MM-DD HH24:MI'), " 
-							+ "TO_DATE('" + endTimeStr + "', 'YYYY-MM-DD HH24:MI'), " + chargerID + ", '" + vinNumber + "') ";
+							+ "TO_DATE('" + endTimeStr + "', 'YYYY-MM-DD HH24:MI'), " + chargerID + ", '" + selectedVinNumber + "') ";
 		
 		String updateDriverHoursSQL = "UPDATE " + TABLE_PREFIX + "Driver"
 									+ " SET weeklyReservationHours = weeklyReservationHours + " + requestedHours
@@ -134,14 +160,12 @@ public class SqlDml {
 		
 		// compare connector Types to ensure they match
 		QueryResult connectorTypes = executeQuery(dbconn, connectorTypeSQL);
-		String vehicleConnectorType;
 		String chargerConnectorType;
 		
 		if (!(connectorTypes == null) && !connectorTypes.rows.isEmpty()) {
-			vehicleConnectorType = connectorTypes.rows.get(0)[0];
-			chargerConnectorType = connectorTypes.rows.get(0)[1];
+			chargerConnectorType = connectorTypes.rows.get(0)[0];
 		} else {
-			System.out.println("Empty query result returned. Please try again.");
+			System.out.println("Charger not found. Please try again.");
 			return;
 		}
 		
@@ -183,8 +207,20 @@ public class SqlDml {
 		}
 		
 		int rowsInserted = executeUpdate(dbconn, insertSQL);
-		int rowsUpdated = executeUpdate(dbconn, updateDriverHoursSQL);
-		if (rowsInserted > 0 && rowsUpdated > 0) {
+		
+		LocalDateTime now = LocalDateTime.now();
+		LocalDate thisMonday = now.toLocalDate().minusDays(now.getDayOfWeek().getValue() - 1);
+		LocalDate reservationMonday = start.toLocalDate().minusDays(start.getDayOfWeek().getValue() - 1);
+
+		if (thisMonday.equals(reservationMonday)) {
+		    int rowsUpdated = executeUpdate(dbconn, updateDriverHoursSQL);
+		    if (rowsUpdated <= 0) {
+		        System.out.println("An issue occurred when updating driver hours.");
+		        return;
+		    }
+		}
+		
+		if (rowsInserted > 0) {
 			System.out.println("Reservation successfully created!");
 		} else {
 			System.out.println("An issue occurred when updating the database. Please try again.");
@@ -386,7 +422,7 @@ public class SqlDml {
 
         // print column headers
 		System.out.print("   ");
-        for (int i = 0; i < result.headers.length; i ++) {
+        for (int i = 1; i < result.headers.length; i ++) {
             System.out.printf("%-22s", result.headers[i]);
         }
         System.out.println();
