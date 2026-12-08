@@ -5,6 +5,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.sql.Timestamp;
 import java.time.Duration;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
@@ -192,6 +193,90 @@ public class SqlDml {
 			
 	}
 	
+	public static void deleteReservation(Connection dbconn, Scanner scanner) {
+		System.out.println("\n--- Delete a Reservation ---\n");
+		
+		System.out.print("Driver Email: ");
+		String driverEmail = scanner.nextLine().trim();
+		
+		String today = LocalDateTime.now().format(TIME_FORMAT);
+		
+		String currentReservationsSQL = "SELECT " + TABLE_PREFIX + "Reservation.ROWID, " 
+												+ TABLE_PREFIX + "Reservation.startTime, "
+												+ TABLE_PREFIX + "Reservation.endTime, "
+												+ TABLE_PREFIX + "Reservation.chargerID, "
+												+ TABLE_PREFIX + "Reservation.vinNumber "
+										+ "FROM " + TABLE_PREFIX + "Reservation "
+										+ "WHERE " + TABLE_PREFIX + "Reservation.driverEmail = '" + driverEmail + "'"
+										+ " AND startTime > TO_DATE('" + today + "', 'YYYY-MM-DD HH24:MI')"
+										+ " AND NOT EXISTS ("
+											+ "	SELECT *"
+											+ "	FROM " + TABLE_PREFIX + "ChargingSession "
+											+ "WHERE " + TABLE_PREFIX + "Reservation.chargerID = " + TABLE_PREFIX + "ChargingSession.chargerID "
+											+ "AND " + TABLE_PREFIX + "Reservation.startTime <= " + TABLE_PREFIX + "ChargingSession.startTime "
+											+ "AND " + TABLE_PREFIX + "Reservation.endTime > " + TABLE_PREFIX + "ChargingSession.startTime"
+										+ ")";
+		
+		QueryResult currentReservationsQueryRes = executeQuery(dbconn, currentReservationsSQL);
+		
+		if ((currentReservationsQueryRes == null) || currentReservationsQueryRes.rows.isEmpty()) {
+			System.out.println("You have no unused reservations.");
+			return;
+		}
+		
+		modifiedPrintResults(currentReservationsQueryRes);
+		System.out.print("\nPlease enter the number of the reservation you would like to delete: ");
+		
+		String strSelectedRes = scanner.nextLine().trim();
+		int selectedRes;
+		
+		try {
+			selectedRes = Integer.parseInt(strSelectedRes);
+		} catch (NumberFormatException e) {
+			System.out.println("\nInvalid selection. Please enter an option from the list of reservations.\n");
+			return;
+		}
+		
+		if (selectedRes < 1 || selectedRes > currentReservationsQueryRes.rows.size()) {
+			System.out.println("\nInvalid selection. Please enter an option from the list of reservations.\n");
+			return;
+		}
+		
+		String selectedRowID = currentReservationsQueryRes.rows.get(selectedRes - 1)[0];
+		String selectedStartTime = currentReservationsQueryRes.rows.get(selectedRes - 1)[1];
+		String selectedEndTime = currentReservationsQueryRes.rows.get(selectedRes - 1)[2];
+		
+		String deletion = "DELETE FROM " + TABLE_PREFIX + "Reservation "
+						+ "WHERE ROWID = '" + selectedRowID + "'";
+		
+		int rowsRemoved = executeUpdate(dbconn, deletion);
+		if (rowsRemoved < 1) {
+			System.out.println("An issue ocurred with the deletion. Please try again.");
+			return;
+		} else if (rowsRemoved > 1) {
+			System.out.println("More than one row was deleted. DBMS error.");
+			return;
+		}
+
+		LocalDateTime selectedReservationStartTime = LocalDateTime.parse(selectedStartTime.substring(0, 16), TIME_FORMAT);
+		LocalDateTime selectedReservationEndTime = LocalDateTime.parse(selectedEndTime.substring(0, 16), TIME_FORMAT);
+		double hoursToRefund = Duration.between(selectedReservationStartTime, selectedReservationEndTime).toMinutes() / 60.0;
+
+		LocalDateTime now = LocalDateTime.now();
+		LocalDate thisMonday = now.toLocalDate().minusDays(now.getDayOfWeek().getValue() - 1);
+		LocalDate reservationMonday = selectedReservationStartTime.toLocalDate().minusDays(selectedReservationStartTime.getDayOfWeek().getValue() - 1);
+
+		if (thisMonday.equals(reservationMonday)) {
+		    String refundHoursSQL = "UPDATE " + TABLE_PREFIX + "Driver "
+		                          + "SET weeklyReservationHours = weeklyReservationHours - " + hoursToRefund + " "
+		                          + "WHERE email = '" + driverEmail + "'";
+		    executeUpdate(dbconn, refundHoursSQL);
+		}
+
+		System.out.println("Your reservation under " + driverEmail + " for " + selectedStartTime + " was successfully deleted.");
+		
+	}
+	
 	public static class QueryResult {
         public final String[] headers;
         public final List<String[]> rows;
@@ -267,7 +352,7 @@ public class SqlDml {
 		}
 	}
 	
-	public static void printResults(QueryResult result, String description) {
+	public static void printResults(QueryResult result) {
 		if (result == null) return;
 		
 		if (result.rows.isEmpty()) {
@@ -286,6 +371,34 @@ public class SqlDml {
             for (String cell : row) {
                 System.out.printf("%-22s", cell);
             }
+            System.out.println();
+        }
+        System.out.println();
+    }
+	
+	public static void modifiedPrintResults(QueryResult result) {
+		if (result == null) return;
+		
+		if (result.rows.isEmpty()) {
+            System.out.println("No matching records found.\n");
+            return;
+        }
+
+        // print column headers
+		System.out.print("   ");
+        for (int i = 0; i < result.headers.length; i ++) {
+            System.out.printf("%-22s", result.headers[i]);
+        }
+        System.out.println();
+
+        // print rows
+        int i = 0;
+        for (String[] row : result.rows) {
+        	System.out.print((i + 1) + ". ");
+            for (int j = 1; j < row.length; j++) {
+                System.out.printf("%-22s", row[j]);
+            }
+        	i++;
             System.out.println();
         }
         System.out.println();
