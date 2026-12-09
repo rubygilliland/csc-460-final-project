@@ -4,6 +4,12 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.Scanner;
 
+import java.sql.Timestamp;
+import java.time.Duration;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 
 
 public class ResolveTicketDML {
@@ -55,7 +61,7 @@ public class ResolveTicketDML {
                 + "WHERE t.chargerID = '" + chargerID +"' "
                 + "AND t.ticketID = '" + ticketID +"'";
 
-        // check if user has vehicles currently in charging sessions
+        // collects the open date of the ticket
         QueryResult ticketOpenDateQueryRes = SqlDmlHelper.executeQuery(dbconn, ticketOpenDateSQL);
 
         if ((ticketOpenDateQueryRes == null)) {
@@ -67,14 +73,17 @@ public class ResolveTicketDML {
         System.out.println("Enter resolution date: ");
         String endDate = scanner.nextLine().trim();
 
-        System.out.println("Provide any repair notes (leave blank if none): ");
-        String repairNotes = scanner.nextLine().trim();
-
-
+        // put this here because repairNotes might be empty
         if (chargerID.isEmpty() || ticketID.isEmpty() || endDate.isEmpty()) {
             System.out.println("One or more fields were left blank, all fields are required.");
             return;
         }
+
+        System.out.println("Provide any repair notes (leave blank if none): ");
+        String repairNotes = scanner.nextLine().trim();
+
+
+
 
 
 
