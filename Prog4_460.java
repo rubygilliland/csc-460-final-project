@@ -65,12 +65,12 @@ public class Prog4_460 {
 					intFunctionQueryNum = Integer.parseInt(functionQueryNum);
 					
 					switch (intFunctionQueryNum) {
-					case 1:  System.out.println("RegisterADriver"); break;
-					case 2:  System.out.println("RegisterAVehicle"); break;
-					case 3:  SqlDml.createReservation(dbconn, scanner); break;
-					case 4:  SqlDml.deleteReservation(dbconn, scanner); break;
-					case 5:  SqlDml.StartAChargingSession(dbconn, scanner); break;
-					case 6:  System.out.println("EndAChargingSession"); break;
+					case 1:  RegistrationDml.registerDriver(dbconn, scanner); break;
+					case 2:  RegistrationDml.registerVehicle(dbconn, scanner); break;
+					case 3:  ReservationSessionDml.createReservation(dbconn, scanner); break;
+					case 4:  ReservationSessionDml.deleteReservation(dbconn, scanner); break;
+					case 5:  ReservationSessionDml.StartAChargingSession(dbconn, scanner); break;
+					case 6:  ReservationSessionDml.EndAChargingSession(dbconn, scanner); break;
 					case 7:  System.out.println("RecordAPayment"); break;
 					case 8:  System.out.println("UpdateChargingRates"); break;
 					case 9:  System.out.println("OpenAMaintenanceTicket"); break;

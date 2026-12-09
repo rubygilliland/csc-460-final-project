@@ -3,3 +3,8 @@
 /Prog4_460.class
 /SqlDml.class
 /SqlDml$QueryResult.class
+/SqlDmlHelper.class
+/QueryResult.class
+/RegistrationDml.class
+/ReservationSessionDml.class
+/NetworkDml.class
