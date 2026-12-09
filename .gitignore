@@ -5,3 +5,6 @@
 /SqlDml$QueryResult.class
 /SqlDmlHelper.class
 /QueryResult.class
+/RegistrationDml.class
+/ReservationSessionDml.class
+/NetworkDml.class
