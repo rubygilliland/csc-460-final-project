@@ -68,8 +68,8 @@ public class Prog4_460 {
 					case 1:  System.out.println("RegisterADriver"); break;
 					case 2:  System.out.println("RegisterAVehicle"); break;
 					case 3:  SqlDml.createReservation(dbconn, scanner); break;
-					case 4:  System.out.println("DeleteAReservation"); break;
-					case 5:  System.out.println("StartAChargingSession"); break;
+					case 4:  SqlDml.deleteReservation(dbconn, scanner); break;
+					case 5:  SqlDml.StartAChargingSession(dbconn, scanner); break;
 					case 6:  System.out.println("EndAChargingSession"); break;
 					case 7:  System.out.println("RecordAPayment"); break;
 					case 8:  System.out.println("UpdateChargingRates"); break;
@@ -87,7 +87,7 @@ public class Prog4_460 {
 						break;
 				}
 				} catch (NumberFormatException e) {
-					
+			
 					System.out.println("\nInvalid selection. Please enter an option from 1 to 15.\n");
 				}
 	          		
