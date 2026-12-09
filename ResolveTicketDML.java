@@ -7,26 +7,80 @@ import java.util.Scanner;
 
 
 public class ResolveTicketDML {
+    private static final String TABLE_PREFIX = "rubygilliland.";
 
-/*
-Resolve a Maintenance Ticket: Record a user–provided resolution date and time,
-along with repair notes. The resolution date and time must be later than the opening date and time.
-The charger may be used again when no unresolved tickets remain
- */
+    /*
+     * resolveTicket(Connection dbconn, Scanner scanner)
+     *
+     * Purpose: Resolves a given Maintence Ticket. Asks user for chargerID
+     * and ticketID to identify the correct ticket. Upon recieving the
+     * correct ticket user is prompted for a resolution date and any
+     * repair notes for the ticket.
+     *
+     * Pre-conditions: A connection to the DB has been established and
+     * the scanner for user input has been initialized. In order to
+     * successfully resolve the ticket, the ticket must exist.
+     *
+     * Post-conditions: If the ticket is found the resolve date must be
+     * later then the open date of the ticket.
+     *
+     * Parameters: dbconn is the connection to the oracle DB, and scanner
+     * is used to accept user input.
+     *
+     * Returns: void.
+     */
+
+
+
+    /*
+    Resolve a Maintenance Ticket: Record a user–provided resolution date and time,
+    along with repair notes. The resolution date and time must be later than the opening date and time.
+    The charger may be used again when no unresolved tickets remain
+     */
     public static void rseolveTicket(Connection dbconn, Scanner scanner){
         System.out.println("\n--- Resolve a Ticket ---\n");
 
         System.out.println("Enter ticket's Charger ID: ");
         String chargerID = scanner.nextLine().trim();
 
-        System.out.println("Enter ticket ID: ");
+        System.out.println("Enter the ticket ID: ");
         String ticketID = scanner.nextLine().trim();
-        
-        System.out.println("Enter resolution date: ");
-        String endtime = scanner.nextLine().trim();
 
-        System.out.println("Provide any repair notes: ");
+
+
+
+
+        String ticketOpenDateSQL = "SELECT t.openDate "
+                + "FROM " + TABLE_PREFIX + "MaintenanceTicket t "
+                + "WHERE t.chargerID = '" + chargerID +"' "
+                + "AND t.ticketID = '" + ticketID +"'";
+
+        // check if user has vehicles currently in charging sessions
+        QueryResult ticketOpenDateQueryRes = SqlDmlHelper.executeQuery(dbconn, ticketOpenDateSQL);
+
+        if ((ticketOpenDateQueryRes == null)) {
+            System.out.println("Ticket does not exist.");
+            return;
+        }
+
+
+        System.out.println("Enter resolution date: ");
+        String endDate = scanner.nextLine().trim();
+
+        System.out.println("Provide any repair notes (leave blank if none): ");
         String repairNotes = scanner.nextLine().trim();
+
+
+        if (chargerID.isEmpty() || ticketID.isEmpty() || endDate.isEmpty()) {
+            System.out.println("One or more fields were left blank, all fields are required.");
+            return;
+        }
+
+
+
+
+
+
 
 
     }
