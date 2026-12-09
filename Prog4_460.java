@@ -71,8 +71,8 @@ public class Prog4_460 {
 					case 4:  System.out.println("DeleteAReservation"); break;
 					case 5:  System.out.println("StartAChargingSession"); break;
 					case 6:  System.out.println("EndAChargingSession"); break;
-					case 7:  System.out.println("RecordAPayment"); break;
-					case 8:  System.out.println("UpdateChargingRates"); break;
+					case 7:  SqlDml.recordPayment(dbconn, scanner); break;
+					case 8:  SqlDml.updateChargingRates(dbconn, scanner); break;
 					case 9:  System.out.println("OpenAMaintenanceTicket"); break;
 					case 10: System.out.println("ResolveAMaintenanceTicket"); break;
 					case 11: System.out.println("QueryOne"); break;

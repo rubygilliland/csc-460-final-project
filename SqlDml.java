@@ -512,6 +512,162 @@ public class SqlDml {
 		
 	}
 	
+	public static void recordPayment(Connection dbconn, Scanner scanner){
+		System.out.println("\n--- Record a Payment ---\n");
+		
+		System.out.println("Enter driver's email: ");
+		String email = scanner.nextLine().trim();
+		
+		if (email.isEmpty()) {
+			System.out.println("Email field is required.");
+			return;
+		}
+		
+		String emailCheckSQL = "SELECT driverEmail "+ "FROM " + TABLE_PREFIX + "Bill " + "WHERE driverEmail = '" + email + "'";
+		System.out.println(emailCheckSQL);
+		
+		try (Statement stmt = dbconn.createStatement()){
+			ResultSet rs = stmt.executeQuery(emailCheckSQL);
+			
+			if(!rs.next()) {
+				System.out.println("Driver email doesn't exists.");
+				return;
+			}
+		} catch (SQLException e) {
+			System.err.println("SQLException: Error checking email.");
+			System.err.println("\tMessage:   " + e.getMessage());
+            System.err.println("\tSQLState:  " + e.getSQLState());
+            System.err.println("\tErrorCode: " + e.getErrorCode());
+            return;
+		}
+		
+		// do we want all of bills info to be displayed or select info?
+		String unpaidBillsSQL = "SELECT chargerID, "
+				+ "TO_CHAR(sessionStartTime, 'YYYY-MM-DD HH24:MI:SS') AS sessionStartTime, " 
+				+ "amount, issueDate, paymentStatus, paymentDate, driverEmail " 
+				+ "FROM " + TABLE_PREFIX + "Bill " 
+				+ "WHERE driverEmail = '" + email + "' " + "AND paymentStatus = 'Unpaid'";
+		
+		QueryResult bills = executeQuery(dbconn, unpaidBillsSQL);
+		
+		if (bills == null) {
+			return;
+		}
+	
+		if (bills.rows.isEmpty()) {
+			System.out.println("There are no unpaid bills!");
+			return;
+		}
+		System.out.println("\nUnpaid bills: ");
+		printBills(bills);
+		
+		System.out.println("Select a bill: ");
+		String selectedBillNumber = scanner.nextLine().trim();	
+		
+		int billNumber;
+		try {
+			billNumber = Integer.parseInt(selectedBillNumber);
+		} catch(NumberFormatException e) {
+			System.out.println("Invalid selection");
+			return;
+		}
+		
+		if (billNumber < 1 || billNumber > bills.rows.size()) {
+			System.out.println("Invalid bill number.");
+			return;
+		}
+		
+		String[] selectedBill = bills.rows.get(billNumber -1);
+		String chargerID = selectedBill[0];
+		String sessionStartTime = selectedBill[1];
+		
+		String updateBillSQL = "UPDATE " + TABLE_PREFIX + "Bill " + "SET paymentStatus = 'Paid', "
+		        + "paymentDate = SYSDATE " + "WHERE chargerID = " + chargerID + " "
+		        + "AND sessionStartTime = TO_DATE('" + sessionStartTime + "', 'YYYY-MM-DD HH24:MI:SS') "
+		        + "AND paymentStatus = 'Unpaid'";
+
+		int rowsUpdated = executeUpdate(dbconn, updateBillSQL);
+		if (rowsUpdated == 1) {
+			System.out.println("Payment was successful!");
+		} 
+		else if (rowsUpdated == 0) {
+			System.out.println("Bill has already been paid.");
+		} 
+		else {
+			System.out.println("Payment Failed.");
+		}
+	}
+	
+	public static void updateChargingRates(Connection dbconn, Scanner scanner){
+		System.out.println("\n--- Update Charging Rates ---\n");
+		
+		String planSQL = "SELECT * "+ "FROM " + TABLE_PREFIX + "Plan ";
+		QueryResult plans = executeQuery(dbconn, planSQL);
+		
+		if (plans == null) {
+			return;
+		}
+		
+		if(plans.rows.isEmpty()) {
+			System.out.println("No plans currently available.");
+			return;
+		}
+		
+		System.out.println("\nAvailable Plans: ");
+		printResults(plans);
+		
+		System.out.println("\nSelect a planID: ");
+		String planID = scanner.nextLine().trim();
+		
+		if(!planIDExists(plans, planID)) {
+			System.out.println("Invalid PlanID entered.");
+			return;
+		}
+		
+		System.out.println("\nUpdate the Level 2 or DC Fast charging rate?");
+		System.out.println("1. Level 2");
+		System.out.println("2. DC Fast");
+		String selection = scanner.nextLine().trim();
+		String chargingRateColumn;
+		if (selection.equals("1")) {
+			chargingRateColumn = "pricePerKWhLvl2";
+		}
+		else if (selection.equals("2")) {
+			chargingRateColumn = "pricePerKWhDC";
+		}
+		else {
+			System.out.println("Invalid charging rate selected.");
+			return;
+		}
+		
+		System.out.println("\nEnter the new charging rate per kWh: ");
+		String rate = scanner.nextLine().trim();
+		
+		Double rateEntered;
+		
+		try {
+			rateEntered = Double.parseDouble(rate);
+		} catch (NumberFormatException e) {
+			System.out.println("Invalid rate.");
+			return;
+		}
+		
+		if (rateEntered < 0) {
+			System.out.println("Rate can't be negative.");
+			return;
+		}
+		
+		String updateChargingRateSQL = "UPDATE " + TABLE_PREFIX + "Plan " + "SET " + chargingRateColumn 
+				+ " = " + rateEntered + " " + "WHERE planID = " + planID;
+		
+		int rowsUpdated = executeUpdate(dbconn, updateChargingRateSQL);
+		if (rowsUpdated == 1) {
+		    System.out.println("Charging rate successfully updated!");
+		} else {
+		    System.out.println("Failed to update charging rate.");
+		}
+	}
+	
 	public static class QueryResult {
         public final String[] headers;
         public final List<String[]> rows;
@@ -662,6 +818,21 @@ public class SqlDml {
 			}
 		}
 		return false;
+	}
+	
+	private static void printBills(QueryResult bills) {
+		for(int i = 0; i < bills.rows.size(); i++) {
+			String[] row = bills.rows.get(i);
+			
+			System.out.println("\nBill #" + (i+1));
+			System.out.println("Charger ID: " + row[0]);
+			System.out.println("Session Start Time: " + row[1]);
+			System.out.println("Amount: $" + row[2]);
+			System.out.println("Issue Date: " + row[3]);
+			System.out.println("Payment Status: " + row[4]);
+			System.out.println("Payment Date: " + row[5]);
+			System.out.println("Driver Email: " + row[6]);
+		}
 	}
 	
 }
