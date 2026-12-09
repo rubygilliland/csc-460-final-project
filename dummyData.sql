@@ -16,6 +16,8 @@ VALUES (1, 'Kia', 'EV6', 2025, 'ABCD12', 150, 'CCS', 'ruby@email.com');
 INSERT INTO Vehicle
 VALUES (2, 'Tesla', 'Model Y', 2024, '123ABC', 130, 'NACS', 'ruby@email.com');
 
+INSERT INTO Vehicle VALUES (3, 'Ford', 'Mach-E', 2025, 'XYZ999', 140, 'NACS', 'june@email.com');
+
 INSERT INTO Station
 VALUES (1, 'Tucson Downtown', '123 Fake St.', 'Tucson');
 
@@ -32,7 +34,7 @@ INSERT INTO MaintenanceTicket
 VALUES (2, 1, 'Cable Issue', TO_DATE('2026-12-01', 'YYYY-MM-DD'), NULL, NULL, 1);
 
 INSERT INTO Reservation
-VALUES ('ruby@email.com', TO_DATE('2026-12-09 12:30', 'YYYY-MM-DD HH24:MI'), TO_DATE('2026-12-09 14:30', 'YYYY-MM-DD HH24:MI'), 1, 2);
+VALUES ('ruby@email.com', TO_DATE('2026-12-09 11:30', 'YYYY-MM-DD HH24:MI'), TO_DATE('2026-12-09 14:30', 'YYYY-MM-DD HH24:MI'), 1, 2);
 
 INSERT INTO Reservation
 VALUES ('ruby@email.com', TO_DATE('2026-12-16 10:00', 'YYYY-MM-DD HH24:MI'), TO_DATE('2026-12-16 12:00', 'YYYY-MM-DD HH24:MI'), 1, 2);
