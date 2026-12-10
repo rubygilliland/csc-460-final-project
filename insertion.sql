@@ -10,5 +10,6 @@ INSERT INTO Charger VALUES (3, 'CHAdeMO', 'DC Fast', 200, 'DC200', TO_DATE('2026
 
 INSERT INTO Technician VALUES (1, 'Kevin', 'McCorkle', '(602)-555-3434', 'Phoenix');
 INSERT INTO Technician VALUES (2, 'Dan', 'Smith', '(520)-631-9742', 'Tucson');
+INSERT INTO Technician VALUES (3, 'June', 'Honey', '(970)-631-4468', 'Tucson');
 
 COMMIT;
