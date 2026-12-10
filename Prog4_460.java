@@ -149,7 +149,7 @@ public class Prog4_460 {
 					case 7:  NetworkDml.recordPayment(dbconn, scanner); break;
 					case 8:  NetworkDml.updateChargingRates(dbconn, scanner); break;
 					case 9:  NetworkDml.openMaintenanceTicket(dbconn, scanner); break;
-					case 10: System.out.println("ResolveAMaintenanceTicket"); break;
+					case 10: NetworkDml.resolveTicket(dbconn, scanner); break;
 					case 11: Queries.queryOne(dbconn, scanner); break;
 					case 12: Queries.queryTwo(dbconn, scanner); break;
 					case 13: Queries.queryThree(dbconn, scanner); break;
