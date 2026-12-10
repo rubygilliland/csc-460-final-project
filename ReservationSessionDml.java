@@ -24,9 +24,9 @@
  *   deleteReservation(Connection, Scanner) -- Deletes an unused future
  *                                             reservation and refunds weekly
  *                                             hours when applicable.
- *   StartAChargingSession(Connection, Scanner) -- Validates availability and
+ *   startAChargingSession(Connection, Scanner) -- Validates availability and
  *                                                starts a new charging session.
- *   EndAChargingSession(Connection, Scanner) -- Completes an active session,
+ *   endAChargingSession(Connection, Scanner) -- Completes an active session,
  *                                              records energy used, and issues
  *                                              an unpaid bill.
  */
@@ -403,7 +403,7 @@ public class ReservationSessionDml {
 	}
 	
 	/*
-	 * StartAChargingSession(Connection dbconn, Scanner scanner)
+	 * startAChargingSession(Connection dbconn, Scanner scanner)
 	 * 
 	 * Purpose: Initiates a new active charging session by prompting the user for
 	 * 			their account email, vehicle, and the charger ID for their desired charger. Verifies
@@ -427,7 +427,7 @@ public class ReservationSessionDml {
 	 * 
 	 * Returns: void.
 	 */
-	public static void StartAChargingSession(Connection dbconn, Scanner scanner) {
+	public static void startAChargingSession(Connection dbconn, Scanner scanner) {
 		// Verify vehicle and charger availability, respect existing reservations, and record the applicable charging rate.
 		
 		System.out.println("\n--- Start a Charging Session ---\n");
@@ -665,7 +665,7 @@ public class ReservationSessionDml {
 	}
 	
 	/*
-	 * EndAChargingSession(Connection dbconn, Scanner scanner)
+	 * endAChargingSession(Connection dbconn, Scanner scanner)
 	 * 
 	 * Purpose: Completes an active charging session for a driver's selected vehicle
 	 * 			by recording the current time as endTime (padded by one minute if ended
@@ -687,7 +687,7 @@ public class ReservationSessionDml {
 	 * 
 	 * Returns: void.
 	 */
-	public static void EndAChargingSession(Connection dbconn, Scanner scanner) {
+	public static void endAChargingSession(Connection dbconn, Scanner scanner) {
 		// Record the end time and energy delivered, calculate the session cost, and create the corresponding charge (bill)
 		System.out.println("\n --- End A Charging Session --- \n");
 		
