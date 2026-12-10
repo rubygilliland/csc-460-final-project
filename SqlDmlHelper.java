@@ -150,7 +150,7 @@ public class SqlDmlHelper {
         // print column headers -- skipping first one
 		System.out.print("   ");
         for (int i = 1; i < result.headers.length; i ++) {
-            System.out.printf("%-22s", result.headers[i]);
+            System.out.printf("%-30s", result.headers[i]);
         }
         System.out.println();
 
@@ -159,7 +159,7 @@ public class SqlDmlHelper {
         for (String[] row : result.rows) {
         	System.out.print((i + 1) + ". ");
             for (int j = 1; j < row.length; j++) {
-                System.out.printf("%-22s", row[j]);
+                System.out.printf("%-30s", row[j]);
             }
         	i++;
             System.out.println();
@@ -193,14 +193,14 @@ public class SqlDmlHelper {
 
         // print column headers
         for (String header : result.headers) {
-            System.out.printf("%-22s", header);
+            System.out.printf("%-30s", header);
         }
         System.out.println();
 
         // print rows
         for (String[] row : result.rows) {
             for (String cell : row) {
-                System.out.printf("%-22s", cell);
+                System.out.printf("%-30s", cell);
             }
             System.out.println();
         }

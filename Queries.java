@@ -85,11 +85,10 @@ public class Queries {
 		// get date range from user
 		System.out.println("Enter a date range:");
 		LocalDate firstDate = SqlDmlHelper.promptDate(scanner, "Start Date");
-		LocalDate secondDate = SqlDmlHelper.promptDate(scanner, "End Date");
+		if (firstDate == null) return;
 		
-		if (firstDate == null || secondDate == null) {
-			return;
-		}
+		LocalDate secondDate = SqlDmlHelper.promptDate(scanner, "End Date");
+		if (secondDate == null) return;
 		
 		if (secondDate.isBefore(firstDate)) {
 			System.out.println("Start date must be before end date in date range.");
