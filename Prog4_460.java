@@ -144,11 +144,11 @@ public class Prog4_460 {
 					case 2:  RegistrationDml.registerVehicle(dbconn, scanner); break;
 					case 3:  ReservationSessionDml.createReservation(dbconn, scanner); break;
 					case 4:  ReservationSessionDml.deleteReservation(dbconn, scanner); break;
-					case 5:  ReservationSessionDml.StartAChargingSession(dbconn, scanner); break;
-					case 6:  ReservationSessionDml.EndAChargingSession(dbconn, scanner); break;
-					case 7:  System.out.println("RecordAPayment"); break;
-					case 8:  System.out.println("UpdateChargingRates"); break;
-					case 9:  System.out.println("OpenAMaintenanceTicket"); break;
+					case 5:  ReservationSessionDml.startAChargingSession(dbconn, scanner); break;
+					case 6:  ReservationSessionDml.endAChargingSession(dbconn, scanner); break;
+					case 7:  NetworkDml.recordPayment(dbconn, scanner); break;
+					case 8:  NetworkDml.updateChargingRates(dbconn, scanner); break;
+					case 9:  NetworkDml.openMaintenanceTicket(dbconn, scanner); break;
 					case 10: System.out.println("ResolveAMaintenanceTicket"); break;
 					case 11: Queries.queryOne(dbconn, scanner); break;
 					case 12: Queries.queryTwo(dbconn, scanner); break;
