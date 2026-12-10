@@ -73,7 +73,7 @@ public class Prog4_460 {
 					case 6:  SqlDml.EndAChargingSession(dbconn, scanner); break;
 					case 7:  SqlDml.recordPayment(dbconn, scanner); break;
 					case 8:  SqlDml.updateChargingRates(dbconn, scanner); break;
-					case 9:  System.out.println("OpenAMaintenanceTicket"); break;
+					case 9:  SqlDml.openMaintenanceTicket(dbconn, scanner); break;
 					case 10: System.out.println("ResolveAMaintenanceTicket"); break;
 					case 11: System.out.println("QueryOne"); break;
 					case 12: System.out.println("QueryTwo"); break;
