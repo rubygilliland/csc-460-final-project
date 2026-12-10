@@ -43,7 +43,7 @@ public class ResolveTicketDML {
      *
      * Returns: void.
      */
-    public static void rseolveTicket(Connection dbconn, Scanner scanner){
+    public static void resolveTicket(Connection dbconn, Scanner scanner){
         System.out.println("\n--- Resolve a Ticket ---\n");
 
         //collects chargerID and TicketID for the correct ticket to resolve

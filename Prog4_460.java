@@ -74,7 +74,7 @@ public class Prog4_460 {
 					case 7:  System.out.println("RecordAPayment"); break;
 					case 8:  System.out.println("UpdateChargingRates"); break;
 					case 9:  System.out.println("OpenAMaintenanceTicket"); break;
-					case 10: System.out.println("ResolveAMaintenanceTicket"); break;
+					case 10: ResolveTicketDML.resolveTicket(dbconn, scanner); break;
 					case 11: System.out.println("QueryOne"); break;
 					case 12: System.out.println("QueryTwo"); break;
 					case 13: System.out.println("QueryThree"); break;
