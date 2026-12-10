@@ -21,7 +21,7 @@ import java.util.List;
 todo
 insert the resolution date
 insert the repair notes
-allow charger to be used??
+only look at tickets where resolution date is NULL
  */
 
 
@@ -75,7 +75,8 @@ public class ResolveTicketDML {
         String ticketOpenDateSQL = "SELECT t.openDate "
                 + "FROM " + TABLE_PREFIX + "MaintenanceTicket t "
                 + "WHERE t.chargerID = '" + chargerID +"' "
-                + "AND t.ticketID = '" + ticketID +"'";
+                + "AND t.ticketID = '" + ticketID +"' "
+                + "AND t.resolutionDate IS NULL";
 
         // collects the open date of the ticket
         QueryResult ticketOpenDateQueryRes = SqlDmlHelper.executeQuery(dbconn, ticketOpenDateSQL);
@@ -106,14 +107,15 @@ public class ResolveTicketDML {
 
         // checks if open date is before close date
         if (openDateObject.isAfter(closeDateObject)) {
-            System.out.println("ERROR: Resolution Date is earlier than the ticket open date");
+            System.out.println("Cannot proceed as resolution Date is earlier than the ticket open date");
             return;
         }
 
+        String updateTicketSQL = "UPDATE " + TABLE_PREFIX + "MaintenanceTicket " + "SET resolutionDate = '"
+                + endDate + "', " + "repairNotes = '" + repairNotes + "' " + "WHERE chargerID = '"
+                + chargerID + "' " + "AND ticketID = '" + ticketID + "'";
 
-
-
-
+        
     }
 
 
