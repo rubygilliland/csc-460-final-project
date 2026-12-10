@@ -1,6 +1,6 @@
 # csc-460-final-project
 Group Members:
-Ruby Gilliand, Zsavanni Ware, Aiden Miller, Bryan Bielawa
+Ruby Gilliand, Zsavanni Ware, Aidin Miller, Bryan Bielawa
 Date: 12/08/2026
 
 ---------------------------------------
