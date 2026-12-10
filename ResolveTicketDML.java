@@ -17,12 +17,6 @@ import java.util.ArrayList;
 import java.util.List;
 
 
-/*
-todo
-insert the resolution date
-insert the repair notes
-only look at tickets where resolution date is NULL
- */
 
 
 
@@ -49,17 +43,8 @@ public class ResolveTicketDML {
      *
      * Returns: void.
      */
-
-
-
-    /* prompt
-    Resolve a Maintenance Ticket: Record a user–provided resolution date and time,
-    along with repair notes. The resolution date and time must be later than the opening date and time.
-    The charger may be used again when no unresolved tickets remain
-     */
     public static void rseolveTicket(Connection dbconn, Scanner scanner){
         System.out.println("\n--- Resolve a Ticket ---\n");
-
 
         //collects chargerID and TicketID for the correct ticket to resolve
         System.out.println("Enter ticket's Charger ID: ");
@@ -68,24 +53,19 @@ public class ResolveTicketDML {
         System.out.println("Enter the ticket ID: ");
         String ticketID = scanner.nextLine().trim();
 
-
-
-
-
+        // collects the open date of the ticket
         String ticketOpenDateSQL = "SELECT t.openDate "
                 + "FROM " + TABLE_PREFIX + "MaintenanceTicket t "
                 + "WHERE t.chargerID = '" + chargerID +"' "
                 + "AND t.ticketID = '" + ticketID +"' "
                 + "AND t.resolutionDate IS NULL";
 
-        // collects the open date of the ticket
         QueryResult ticketOpenDateQueryRes = SqlDmlHelper.executeQuery(dbconn, ticketOpenDateSQL);
 
         if ((ticketOpenDateQueryRes.rows.get(0)[0] == null || ticketOpenDateQueryRes.rows.isEmpty())) {
-            System.out.println("Ticket does not exist.");
+            System.out.println("Ticket does not exist or is already closed.");
             return;
         }
-
 
         // collects resolution date
         System.out.println("Enter resolution date (form: yyyy:MM:dd:HH:mm): ");
@@ -105,18 +85,23 @@ public class ResolveTicketDML {
         LocalDateTime openDateObject = LocalDateTime.parse(ticketOpenDateQueryRes.rows.get(0)[0], formatter);
         LocalDateTime closeDateObject = LocalDateTime.parse(endDate, formatter);
 
+
         // checks if open date is before close date
         if (openDateObject.isAfter(closeDateObject)) {
             System.out.println("Cannot proceed as resolution Date is earlier than the ticket open date");
             return;
         }
 
+        // updates the repair notes and sets the resolution date
         String updateTicketSQL = "UPDATE " + TABLE_PREFIX + "MaintenanceTicket " + "SET resolutionDate = '"
                 + endDate + "', " + "repairNotes = '" + repairNotes + "' " + "WHERE chargerID = '"
                 + chargerID + "' " + "AND ticketID = '" + ticketID + "'";
 
-        
+        int rowsUpdated = SqlDmlHelper.executeUpdate(dbconn, updateTicketSQL);
+        if (rowsUpdated >= 1) {
+            System.out.println("Ticket successfully closed!");
+        } else {
+            System.out.println("Failed to close ticket.");
+        }
     }
-
-
 }
