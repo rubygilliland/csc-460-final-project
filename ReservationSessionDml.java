@@ -31,9 +31,6 @@
  *                                              an unpaid bill.
  */
 import java.sql.Connection;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.LocalDate;
@@ -85,8 +82,8 @@ public class ReservationSessionDml {
 		
 		// get all of drivers registered vehicles
 		String driverVehiclesSQL = "SELECT vinNumber, make, model, connectorType "
-                + "FROM " + TABLE_PREFIX + "Vehicle "
-                + "WHERE driverEmail = '" + driverEmail + "'";
+				                + "FROM " + TABLE_PREFIX + "Vehicle "
+				                + "WHERE driverEmail = '" + driverEmail + "'";
 
 		QueryResult driverVehiclesQueryRes = SqlDmlHelper.executeQuery(dbconn, driverVehiclesSQL);
 		if ((driverVehiclesQueryRes == null) || driverVehiclesQueryRes.rows.isEmpty()) {
