@@ -32,6 +32,7 @@ public class RegistrationDml {
 	public static void registerDriver(Connection dbconn, Scanner scanner) {
 		System.out.println("\n--- Register a Driver ---\n");
 
+		// get driver first name, last name, email and phone # from user
 		System.out.println("Enter first name: ");
 		String fName = scanner.nextLine().trim();
 		
@@ -44,14 +45,16 @@ public class RegistrationDml {
 		System.out.println("Enter phone number: ");
 		String phone = scanner.nextLine().trim();
 		
+		// ensure no required fields left blank
 		if (fName.isEmpty() || sName.isEmpty() || email.isEmpty() || phone.isEmpty()) {
 			System.out.println("One or more fields were left blank, all fields are required.");
 			return;
 		}
 		
+		// get the driver with email entered from user
 		String emailCheckSQL = "SELECT email "+ "FROM " + TABLE_PREFIX + "Driver " + "WHERE email = '" + email + "'";
-		System.out.println(emailCheckSQL);
 		
+		// execute query and check if email already belongs to a driver
 		try (Statement stmt = dbconn.createStatement()){
 			ResultSet rs = stmt.executeQuery(emailCheckSQL);
 			
@@ -67,21 +70,26 @@ public class RegistrationDml {
             return;
 		}
 		
+		// get all existing pricing plans 
 		String planSQL = "SELECT * "+ "FROM " + TABLE_PREFIX + "Plan ";
 		QueryResult plans = SqlDmlHelper.executeQuery(dbconn, planSQL);
 		
+		// return if query failed
 		if (plans == null) {
 			return;
 		}
 		
+		// ensure at least one pricing plan available
 		if(plans.rows.isEmpty()) {
 			System.out.println("No plans currently available.");
 			return;
 		}
 		
+		// display available pricing plans
 		System.out.println("\nAvailable Plans: ");
 		SqlDmlHelper.printResults(plans);
 		
+		// get/validate the selected planID from user
 		System.out.println("\nSelect a planID: ");
 		String planID = scanner.nextLine().trim();
 		
@@ -90,11 +98,14 @@ public class RegistrationDml {
 			return;
 		}
 		
+		// All validation passed, prepare to insert driver/register driver
+		// initialize registration date to sysdate and weekly reservation hrs to 0.
 		String insertDriverSQL = "INSERT INTO " + TABLE_PREFIX + "Driver " 
 		+ "(email, fName, sName, phone, registrationDate, weeklyReservationHours, "
 		+ "planID) " + "VALUES ('" + email + "', '" + fName + "', '" + sName + "', '" 
 		+ phone + "', " + "SYSDATE, 0, " + planID + ")";
 		
+		// execute insertion and check if it was successful
 		int rowsInserted = SqlDmlHelper.executeUpdate(dbconn, insertDriverSQL);
 		if(rowsInserted == 1) {
 			System.out.println("Driver successfully registered!");
@@ -128,6 +139,7 @@ public class RegistrationDml {
 	public static void registerVehicle(Connection dbconn, Scanner scanner) {
 		System.out.println("\n--- Register a Vehicle ---\n");
 		
+		// get driver email, and other required vehicle info
 		System.out.println("Enter driver's email: ");
 		String email = scanner.nextLine().trim();
 		
@@ -152,6 +164,7 @@ public class RegistrationDml {
 		System.out.println("Enter connector type (J1772, CCS, NACS, CHAdeMO): ");
 		String connectorType = scanner.nextLine().trim();
 		
+		// ensure no required fields left blank
 		if (email.isEmpty() || vinNumber.isEmpty() || make.isEmpty() || model.isEmpty() 
 				|| yr.isEmpty() || licensePlate.isEmpty() || batteryCapacity.isEmpty() 
 				|| connectorType.isEmpty()) {
@@ -159,18 +172,10 @@ public class RegistrationDml {
 			return;
 		}
 		
-		// Validate character lengths
-//		if (vinNumber.length() > 17 || make.length() > 50
-//		        || model.length() > 50 || licensePlate.length() > 15
-//		        || email.length() > 100) {
-//
-//		    System.out.println("One or more fields exceed the maximum character length.");
-//		    return;
-//		}
-		
 		int vehicleYear;
 		double capacity;
 		
+		// ensure that vehicle year is a valid integer and capacity is valid double
 		try {
 			vehicleYear = Integer.parseInt(yr);
 			capacity = Double.parseDouble(batteryCapacity);
@@ -179,8 +184,9 @@ public class RegistrationDml {
 			return;
 		}
 		
+		// validate vehicle year, battery capacity, and connector type
 		if (vehicleYear < 1990 || vehicleYear > 2026) {
-			System.out.println("Vehicle yer must be between 1990 and 2026.");
+			System.out.println("Vehicle year must be between 1990 and 2026.");
 			return;
 		}
 		if (capacity <= 0) {
@@ -189,13 +195,15 @@ public class RegistrationDml {
 		}
 		if (!connectorType.equals("J1772") && !connectorType.equals("CCS") 
 				&& !connectorType.equals("NACS") && !connectorType.equals("CHAdeMO")) {
-			System.out.println("Connector type must be on of the following: J1772, CCS, NACS, CHAdeMO.");
+			System.out.println("Connector type must be one of the following: J1772, CCS, NACS, CHAdeMO.");
 			return;
 		}
 		
+		// prepare to check if the VIN already exists
 		String vinCheckSQL = "SELECT vinNumber "+ "FROM " + TABLE_PREFIX + "Vehicle " 
 				+ "WHERE vinNumber = '" + vinNumber + "'";
 		
+		// execute query and check if the vin already exists/ vehicle already registered
 		try (Statement stmt = dbconn.createStatement()){
 			ResultSet rs = stmt.executeQuery(vinCheckSQL);
 			
@@ -211,9 +219,11 @@ public class RegistrationDml {
             return;
 		}
 		
+		// prepare to check if the driver exists
 		String driverCheckSQL = "SELECT email "+ "FROM " + TABLE_PREFIX + "Driver " 
 				+ "WHERE email = '" + email + "'";
 		
+		// execute query and check if the driver registered 
 		try (Statement stmt = dbconn.createStatement()){
 			ResultSet rs = stmt.executeQuery(driverCheckSQL);
 			
@@ -229,11 +239,13 @@ public class RegistrationDml {
             return;
 		}
 		
+		// prepare to insert/register vehicle
 		String insertVehicleSQL = "INSERT INTO " + TABLE_PREFIX + "Vehicle " 
 		+ "(vinNumber, make, model, yr, licensePlate, batteryCapacity, "
 		+ "connectorType, driverEmail) " + "VALUES ('" + vinNumber + "', '" + make + "', '" + model + "', " 
 		+ vehicleYear + ", '" + licensePlate + "', " + capacity + ", '" + connectorType + "', '" + email + "')";
 		
+		// execute insertion and check if it was successful
 		int rowsInserted = SqlDmlHelper.executeUpdate(dbconn, insertVehicleSQL);
 		if(rowsInserted == 1) {
 			System.out.println("Vehicle successfully registered!");
@@ -258,7 +270,7 @@ public class RegistrationDml {
 	 * 
 	 * Returns: true if planID exists, false otherwise.
 	 */
-	private static boolean planIDExists(QueryResult plans, String planID) {
+	public static boolean planIDExists(QueryResult plans, String planID) {
 		for (String[] row: plans.rows) {
 			if(row[0].equals(planID)) {
 				return true;

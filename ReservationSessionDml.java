@@ -1,7 +1,36 @@
+/*
+ * Class: ReservationSessionDml
+ * Author: Ruby Gilliland
+ * Depends on: java.sql.*, java.time.*, java.util.Scanner, SqlDmlHelper, QueryResult
+ * Inheritance: does not extend or implement anything
+ *
+ * Purpose: Provides static DML utility methods for managing charger reservations
+ * 			and charging sessions in the Utkarsh's Favorite Company Charging
+ * 			Network DBMS. Handles creating future charger reservations with plan-limit,
+ * 			connector-compatibility, maintenance, and overlap validation. Deleting unused
+ * 			future reservations with weekly hour refunds. Initiating active charging
+ * 			sessions with reservation linking and plan-rate lookup, and completing active
+ * 			sessions with energy/cost calculation and unpaid bill generation.
+ *
+ * Public constants/variables: none - all constants are private static final
+ * 								and all functionality is exposed through public static methods.
+ *
+ * Constructors: None (default no-argument constructor. Utility class with
+ *               static methods only).
+ *
+ * Methods:
+ *   createReservation(Connection, Scanner) -- Validates eligibility and inserts
+ *                                             a new charger reservation.
+ *   deleteReservation(Connection, Scanner) -- Deletes an unused future
+ *                                             reservation and refunds weekly
+ *                                             hours when applicable.
+ *   startAChargingSession(Connection, Scanner) -- Validates availability and
+ *                                                starts a new charging session.
+ *   endAChargingSession(Connection, Scanner) -- Completes an active session,
+ *                                              records energy used, and issues
+ *                                              an unpaid bill.
+ */
 import java.sql.Connection;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.LocalDate;
@@ -14,7 +43,31 @@ public class ReservationSessionDml {
 	private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 	
 	
-	// Reserve a charger for a vehicle. Verify the driver’s plan limit, connector compatibility, maintenance status, and conflicting reservations before inserting the record.
+	/*
+	 * createReservation(Connection dbconn, Scanner scanner)
+	 * 
+	 * Purpose: Prompts the user for a driver email, registered vehicle, charger ID,
+	 * 			and future reservation window to book a charger. Validates that the
+	 * 			requested duration fits within the driver's weekly plan reservation limit,
+	 * 			the vehicle and charger share the same connector type, the charger has no
+	 * 			unresolved maintenance tickets, and no overlapping reservations exist before
+	 * 			inserting the reservation and updating weekly reservation hours if scheduled
+	 * 			for the current calendar week.
+	 * 
+	 * Pre-conditions: dbconn is an open, valid JDBC connection to the Oracle
+	 * 				database with access to the rubygilliland schema tables, and scanner is
+	 * 				initialized to read user input from standard input.
+	 * 
+	 * Post-conditions: If all validation checks pass, a new record is inserted into
+	 * 					Reservation, weeklyReservationHours in Driver is incremented when applicable,
+	 * 					and confirmation is printed to standard output; otherwise, an error message is
+	 * 					displayed and no database modifications occur.
+	 * 
+	 * Parameters: dbconn - active JDBC Connection to the Oracle database.
+	 *             scanner - Scanner instance used to read interactive user input.
+	 * 
+	 * Returns: void.
+	 */
 	public static void createReservation(Connection dbconn, Scanner scanner) {
 		System.out.println("\n--- Create a Reservation ---\n");
 		
@@ -29,8 +82,8 @@ public class ReservationSessionDml {
 		
 		// get all of drivers registered vehicles
 		String driverVehiclesSQL = "SELECT vinNumber, make, model, connectorType "
-                + "FROM " + TABLE_PREFIX + "Vehicle "
-                + "WHERE driverEmail = '" + driverEmail + "'";
+				                + "FROM " + TABLE_PREFIX + "Vehicle "
+				                + "WHERE driverEmail = '" + driverEmail + "'";
 
 		QueryResult driverVehiclesQueryRes = SqlDmlHelper.executeQuery(dbconn, driverVehiclesSQL);
 		if ((driverVehiclesQueryRes == null) || driverVehiclesQueryRes.rows.isEmpty()) {
@@ -231,7 +284,30 @@ public class ReservationSessionDml {
 			
 	}
 	
-	// Delete a future reservation that has not been used for a charging session.
+	/*
+	 * deleteReservation(Connection dbconn, Scanner scanner)
+	 * 
+	 * Purpose: Prompts the user for a driver email, gets and displays all future
+	 * 			reservations for that driver that have not yet been used for a
+	 * 			charging session, and deletes the user-selected reservation
+	 * 			from the database. Refunds the deleted reservation's hour(s) back to the
+	 * 			driver's weeklyReservationHours if the reservation was for the current
+	 * 			calendar week.
+	 * 
+	 * Pre-conditions: dbconn is an open, valid JDBC connection to the Oracle
+	 * 				database with access to the rubygilliland schema tables, and scanner is
+	 * 				initialized to read user input from standard input.
+	 * 
+	 * Post-conditions: If a valid unused future reservation is selected, the row is
+	 * 				deleted from Reservation, weeklyReservationHours in Driver is adjusted (when
+	 * 				applicable), and a confirmation message is printed to standard output; otherwise,
+	 * 				an error message is displayed and no records are removed.
+	 * 
+	 * Parameters: dbconn - active JDBC Connection to the Oracle database.
+	 *             scanner - Scanner instance used to read interactive user input.
+	 * 
+	 * Returns: void.
+	 */
 	public static void deleteReservation(Connection dbconn, Scanner scanner) {
 		System.out.println("\n--- Delete a Reservation ---\n");
 		
@@ -326,7 +402,32 @@ public class ReservationSessionDml {
 		
 	}
 	
-	public static void StartAChargingSession(Connection dbconn, Scanner scanner) {
+	/*
+	 * startAChargingSession(Connection dbconn, Scanner scanner)
+	 * 
+	 * Purpose: Initiates a new active charging session by prompting the user for
+	 * 			their account email, vehicle, and the charger ID for their desired charger. Verifies
+	 * 			connector compatibility, ensures the charger is not under maintenance or
+	 * 			currently in use, confirms no conflicting reservations on the charger,
+	 * 			checks that the selected vehicle is not already charging, looks up the
+	 * 			driver's plan charging rate, and inserts a new ChargingSession row (and
+	 * 			links to reservation held by the driver when applicable).
+	 * 
+	 * Pre-conditions: dbconn is an open, valid JDBC connection to the Oracle
+	 * 				database with access to the rubygilliland schema tables, and scanner is
+	 * 				initialized to read user input from standard input.
+	 * 
+	 * Post-conditions: If all availability and compatibility checks pass, a new
+	 * 					ChargingSession row (with endTime set to NULL) is inserted into ChargingSession and
+	 * 					confirmation with the applied rate is printed. Otherwise,
+	 * 					an error message is displayed and no session is started.
+	 * 
+	 * Parameters: dbconn - active JDBC Connection to the Oracle database.
+	 *             scanner - Scanner instance used to read interactive user input.
+	 * 
+	 * Returns: void.
+	 */
+	public static void startAChargingSession(Connection dbconn, Scanner scanner) {
 		// Verify vehicle and charger availability, respect existing reservations, and record the applicable charging rate.
 		
 		System.out.println("\n--- Start a Charging Session ---\n");
@@ -563,7 +664,30 @@ public class ReservationSessionDml {
 		}
 	}
 	
-	public static void EndAChargingSession(Connection dbconn, Scanner scanner) {
+	/*
+	 * endAChargingSession(Connection dbconn, Scanner scanner)
+	 * 
+	 * Purpose: Completes an active charging session for a driver's selected vehicle
+	 * 			by recording the current time as endTime (padded by one minute if ended
+	 * 			within the start minute), calculating total energy delivered based on the
+	 * 			charger's charging level and session duration, computing total cost, updating
+	 * 			the ChargingSession record, and creating a corresponding unpaid Bill record.
+	 * 
+	 * Pre-conditions: dbconn is an open, valid JDBC connection to the Oracle
+	 * 				database with access to the rubygilliland schema tables, and scanner is
+	 * 				initialized to read user input from standard input.
+	 * 
+	 * Post-conditions: If the driver has an active charging session and selects a
+	 * 					valid vehicle, ChargingSession is updated with endTime and energyUsed, a new
+	 * 					'Unpaid' row is inserted into Bill, and a summary of the completed session
+	 * 					and billed amount is printed.
+	 * 
+	 * Parameters: dbconn - active JDBC Connection to the Oracle database.
+	 *             scanner - Scanner instance used to read interactive user input.
+	 * 
+	 * Returns: void.
+	 */
+	public static void endAChargingSession(Connection dbconn, Scanner scanner) {
 		// Record the end time and energy delivered, calculate the session cost, and create the corresponding charge (bill)
 		System.out.println("\n --- End A Charging Session --- \n");
 		
@@ -710,7 +834,4 @@ public class ReservationSessionDml {
 		System.out.println("A bill of $" + roundedSessionCost + " has been issued to " + driverEmail);
 		
 	}
-	
-	
-	
 }

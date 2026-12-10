@@ -1,30 +1,108 @@
-// This is the final prog
 
+/*
+ * Class: Prog4_460
+ * Author: Ruby Gilliland
+ * Depends on: java.sql.*, java.util.*, RegistrationDml, ReservationSessionDml,
+ *             Queries, SqlDmlHelper, QueryResult
+ *             
+ * Inheritance: does not extend or implement anything
+ *
+ * Purpose: Provides a command-line interface for Utkarsh's Favorite Company
+ * 			Charging Network DBMS stored in an Oracle database on aloe via JDBC. Supports
+ * 			ten interactive DML operations (driver/vehicle registration, charger
+ * 			reservations, charging session tracking, billing/payments, plan
+ * 			rate updates, and maintenance ticket management) alongside four analytical
+ * 			 queries covering charger utilization, unpaid driver balances,
+ * 			charger model maintenance metrics, and technician ticket workloads.
+ *
+ * Notes on Environment Setup:
+ *   The Oracle JDBC driver can be found at
+ *     /usr/lib/oracle/19.8/client64/lib/ojdbc8.jar
+ *   on the lectura system in the UofA CS dept.
+ *
+ *   To compile and execute this program on lectura:
+ *
+ *     1. Add the Oracle JDBC driver to your CLASSPATH environment variable:
+ *
+ *          export CLASSPATH=/usr/lib/oracle/19.8/client64/lib/ojdbc8.jar:${CLASSPATH}
+ *
+ *        (or supply the -cp flag directly when running javac and java).
+ *
+ *     2. Compile all Java source files:
+ *
+ *          javac *.java
+ *
+ *     3. Finally, run the program:
+ *
+ *          java Prog4_460
+ *          or
+ *          java Prog4_460 <oracle username> <oracle password>
+ *
+ * Public constants/variables:
+ *   ORACLE_URL - JDBC connection URL targeting aloe.cs.arizona.edu:1521:oracle.
+ *
+ * Constructors: None (default no-argument constructor).
+ *
+ * Methods:
+ *   main(String[]) - Entry point; parses arguments or prompts for Oracle
+ *                     credentials, opens JDBC connection, manages the
+ *                     interactive operation/query loop, and guarantees resource
+ *                     cleanup.
+ *   displayFunctionalityOptions() - Prints the ten interactive DML operation
+ *                                    menu options (1 through 10).
+ *   displayQueryOptions() - Prints the four analytical query options (11
+ *                            through 14) and the quit option (15).
+ */
 import java.sql.*;
 import java.util.*;
-
 
 public class Prog4_460 {
 	// magic lectura -> aloe access spell
 	private static final String ORACLE_URL =   
-            "jdbc:oracle:thin:@aloe.cs.arizona.edu:1521:oracle";
+            "jdbc:oracle:thin:@aloe.cs.arizona.edu:1521:oracle";	
 	
-	private static final String DEFAULT_USER = "rubygilliland";
-	private static final String DEFAULT_PASS = "****";
-	
-	private static final String TABLE_PREFIX = "rubygilliland";
-			
+	/*
+	 * main(String[] args)
+	 * 
+	 * Purpose: Acts as the primary driver and entry point of the program.
+	 * Parses command-line arguments or prompted user input to resolve database 
+	 * credentials, registers the Oracle JDBC driver, connects
+	 * to aloe, and enters the interactive query dispatch loop. Guarantees
+	 * that open Scanner and database Connection resources are cleanly closed
+	 * upon program termination within a finally block.
+	 * 
+	 * Pre-conditions: The Oracle JDBC driver (ojdbc8.jar) is present in the
+	 * CLASSPATH, and the database server on aloe is accessible.
+	 * 
+	 * Post-conditions: Any selected queries are executed, output is written
+	 * to standard output, and allocated JDBC and stream resources are closed.
+	 * 
+	 * Parameters: args -- String array of command-line arguments; must contain
+	 *                     either 0 elements or 2 elements (<username> <password>).
+	 * 
+	 * Returns: void.
+	 */
 	public static void main(String[] args) {
-		// if no args are given, default to my Oracle user and pass
-		String user = DEFAULT_USER;
-		String pass = DEFAULT_PASS;
 		
+		// initialize user and pass for Oracle login
+		String user = null;
+		String pass = null;
+		
+		// initialize scanner for user input
+		Scanner scanner = new Scanner(System.in);
+
 		if (args.length == 2) {
-			user = args[0];
-			pass = args[1];
-			
-		// if the wrong amount of args is given (not 0 or 2) print usage message
-		} else if (args.length != 0) {
+		    user = args[0];
+		    pass = args[1];
+		    
+		} else if (args.length == 0) {
+		    System.out.print("Oracle Username: ");
+		    user = scanner.nextLine().trim();
+		    System.out.print("Oracle Password: ");
+		    pass = scanner.nextLine().trim();
+		
+		} else  {
+			// if the wrong amount of args is given (not 0 or 2) print usage message
 			System.out.println("\nUsage: java Prog3 <username> <password>\n"
 					+ "where <username> is your Oracle DBMS username, "
 					+ "and <password> is your Oracle password (not your system password).\n");
@@ -43,14 +121,11 @@ public class Prog4_460 {
 		
 		// make and return a database connection to the user's Oracle database
 		Connection dbconn = null;
-		Scanner scanner = null;
 		try {
 			
 			// establish connection to aloe
 			dbconn = DriverManager.getConnection(ORACLE_URL, user, pass);
 			
-			// initialize scanner for user input
-			scanner = new Scanner(System.in);
 			boolean running = true;
 			
 			// while loop to continually ask for user input
@@ -69,16 +144,16 @@ public class Prog4_460 {
 					case 2:  RegistrationDml.registerVehicle(dbconn, scanner); break;
 					case 3:  ReservationSessionDml.createReservation(dbconn, scanner); break;
 					case 4:  ReservationSessionDml.deleteReservation(dbconn, scanner); break;
-					case 5:  ReservationSessionDml.StartAChargingSession(dbconn, scanner); break;
-					case 6:  ReservationSessionDml.EndAChargingSession(dbconn, scanner); break;
-					case 7:  System.out.println("RecordAPayment"); break;
-					case 8:  System.out.println("UpdateChargingRates"); break;
-					case 9:  System.out.println("OpenAMaintenanceTicket"); break;
-					case 10: ResolveTicketDML.resolveTicket(dbconn, scanner); break;
-					case 11: System.out.println("QueryOne"); break;
-					case 12: System.out.println("QueryTwo"); break;
-					case 13: System.out.println("QueryThree"); break;
-					case 14: System.out.println("QueryFour"); break;
+					case 5:  ReservationSessionDml.startAChargingSession(dbconn, scanner); break;
+					case 6:  ReservationSessionDml.endAChargingSession(dbconn, scanner); break;
+					case 7:  NetworkDml.recordPayment(dbconn, scanner); break;
+					case 8:  NetworkDml.updateChargingRates(dbconn, scanner); break;
+					case 9:  NetworkDml.openMaintenanceTicket(dbconn, scanner); break;
+					case 10: NetworkDml.resolveTicket(dbconn, scanner); break;
+					case 11: Queries.queryOne(dbconn, scanner); break;
+					case 12: Queries.queryTwo(dbconn, scanner); break;
+					case 13: Queries.queryThree(dbconn, scanner); break;
+					case 14: Queries.queryFour(dbconn, scanner); break;
 					
 					// entering 15 allows user to quit program
 					case 15:
@@ -123,11 +198,13 @@ public class Prog4_460 {
 	/*
 	 * displayFunctionalityOptions()
 	 * 
-	 * Purpose:
+	 * Purpose: Prints the application header and the ten interactive menu
+	 * 			options (DML operations 1 through 10) to standard output.
 	 * 
-	 * Pre-conditions:
+	 * Pre-conditions: None.
 	 * 
-	 * Post-conditions:
+	 * Post-conditions: Menu text is displayed on standard output with no changes
+	 * 					to program state.
 	 * 
 	 * Parameters: None.
 	 * 
@@ -135,7 +212,8 @@ public class Prog4_460 {
 	 */
 	
 	public static void displayFunctionalityOptions() {
-		System.out.println("--- Functionality Options for [] Charging Network DBMS ---\n");
+		System.out.println("--- Functionality Options for Utkarsh’s Favorite Company"
+				+ " Charging Network DBMS ---\n");
 		
 		System.out.println("1. Register a Driver");
 		
@@ -163,28 +241,34 @@ public class Prog4_460 {
 	 * displayQueryOptions()
 	 * 
 	 * Purpose: Prints the application header and the five interactive menu
-	 * options (Queries 1 through 4 plus Quit) to standard output.
+	 * 			options (Queries 1 through 4) to standard output.
 	 * 
 	 * Pre-conditions: None.
 	 * 
 	 * Post-conditions: Menu text is displayed on standard output with no changes
-	 * to program state.
+	 * 					to program state.
 	 * 
 	 * Parameters: None.
 	 * 
 	 * Returns: void.
 	 */
 	private static void displayQueryOptions() {
-		System.out.println(" --- Query Options for ... ---\n");
+		System.out.println("\n --- Query Options for Utkarsh’s Favorite Company"
+								+ " Charging Network DBMS ---\n");
 		
-		System.out.println("11. []\n");
+		System.out.println("11. For a given station and date range, list each charger with its number of completed sessions, total energy\n"
+						+ " delivered (kWh), and utilization percentage (hours spent charging divided by the total hours in the\n"
+						+ " range, multiplied by 100).\n");
 		
-		System.out.println("12. []\n");
+		System.out.println("12. List all drivers who have unpaid charges, including their name, email, total amount owed, and the date\n"
+						+ " of their most recent completed charging session.\n");
 		
-		System.out.println("13. []\n");
+		System.out.println("13. For each charger model, list the number of maintenance tickets opened in the past twelve months and\n"
+						+ " the average resolution time in hours for those tickets that have been resolved.\n");
 		
-		System.out.println("14. []\n");
+		System.out.println("14. For a given city, list each technician based in that city along with the total number \n"
+						+ "of maintenance tickets assigned to them, and the number of resolved tickets.\n");
 		
-		System.out.println("15. Quit");
+		System.out.println("15. Quit\n");
 	}
 }
