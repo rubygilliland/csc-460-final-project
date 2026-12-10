@@ -8,4 +8,4 @@ public class QueryResult {
             this.headers = headers;
             this.rows = rows;
         }
-    }
+   }
