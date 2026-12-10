@@ -4,9 +4,10 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.Scanner;
 
+
 public class RegistrationDml {
 	private static final String TABLE_PREFIX = "rubygilliland.";
-
+	private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 	/*
 	 * registerDriver(Connection dbconn, Scanner scanner)
 	 * 
