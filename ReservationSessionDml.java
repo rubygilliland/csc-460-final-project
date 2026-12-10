@@ -428,8 +428,7 @@ public class ReservationSessionDml {
 	 * Returns: void.
 	 */
 	public static void startAChargingSession(Connection dbconn, Scanner scanner) {
-		// Verify vehicle and charger availability, respect existing reservations, and record the applicable charging rate.
-		
+
 		System.out.println("\n--- Start a Charging Session ---\n");
 		
 		// prompt user to enter email
@@ -834,4 +833,5 @@ public class ReservationSessionDml {
 		System.out.println("A bill of $" + roundedSessionCost + " has been issued to " + driverEmail);
 		
 	}
+
 }
