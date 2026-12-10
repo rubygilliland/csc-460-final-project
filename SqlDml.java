@@ -10,6 +10,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.time.temporal.Temporal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Scanner;
@@ -89,7 +90,7 @@ public class SqlDml {
 		}
 		
 		String planSQL = "SELECT * "+ "FROM " + TABLE_PREFIX + "Plan ";
-		QueryResult plans = executeQuery(dbconn, planSQL);
+		QueryResult plans = SqlDmlHelper.executeQuery(dbconn, planSQL);
 		
 		if (plans == null) {
 			return;
@@ -101,7 +102,7 @@ public class SqlDml {
 		}
 		
 		System.out.println("\nAvailable Plans: ");
-		printResults(plans);
+		SqlDmlHelper.printResults(plans);
 		
 		System.out.println("\nSelect a planID: ");
 		String planID = scanner.nextLine().trim();
@@ -116,7 +117,7 @@ public class SqlDml {
 		+ "planID) " + "VALUES ('" + email + "', '" + fName + "', '" + sName + "', '" 
 		+ phone + "', " + "SYSDATE, 0, " + planID + ")";
 		
-		int rowsInserted = executeUpdate(dbconn, insertDriverSQL);
+		int rowsInserted = SqlDmlHelper.executeUpdate(dbconn, insertDriverSQL);
 		if(rowsInserted == 1) {
 			System.out.println("Driver successfully registered!");
 		} else {
@@ -255,7 +256,7 @@ public class SqlDml {
 		+ "connectorType, driverEmail) " + "VALUES ('" + vinNumber + "', '" + make + "', '" + model + "', " 
 		+ vehicleYear + ", '" + licensePlate + "', " + capacity + ", '" + connectorType + "', '" + email + "')";
 		
-		int rowsInserted = executeUpdate(dbconn, insertVehicleSQL);
+		int rowsInserted = SqlDmlHelper.executeUpdate(dbconn, insertVehicleSQL);
 		if(rowsInserted == 1) {
 			System.out.println("Vehicle successfully registered!");
 		} else {
@@ -263,15 +264,54 @@ public class SqlDml {
 		}
 	}
 	
+	// Reserve a charger for a vehicle. Verify the driver’s plan limit, connector compatibility, maintenance status, and conflicting reservations before inserting the record.
 	public static void createReservation(Connection dbconn, Scanner scanner) {
 		System.out.println("\n--- Create a Reservation ---\n");
 		
+		// get driver email from user
 		System.out.print("Driver Email: ");
 		String driverEmail = scanner.nextLine().trim();
 		
-		System.out.print("\nVehicle VIN: ");
-		String vinNumber = scanner.nextLine().trim();
+		if (driverEmail.isEmpty()) {
+			System.out.println("Please enter a valid email.");
+			return;
+		}
 		
+		// get all of drivers registered vehicles
+		String driverVehiclesSQL = "SELECT vinNumber, make, model, connectorType "
+                + "FROM " + TABLE_PREFIX + "Vehicle "
+                + "WHERE driverEmail = '" + driverEmail + "'";
+
+		QueryResult driverVehiclesQueryRes = SqlDmlHelper.executeQuery(dbconn, driverVehiclesSQL);
+		if ((driverVehiclesQueryRes == null) || driverVehiclesQueryRes.rows.isEmpty()) {
+			System.out.println("You have no registered vehicles. Please register a vehicle before making a reservation.");
+			return;
+		}
+		
+		// display drivers registered vehicles and allow them to choose which one to make a reservation for
+		SqlDmlHelper.modifiedPrintResults(driverVehiclesQueryRes);
+		System.out.print("\nPlease enter the number of the vehicle you would like to make a reservation for: ");
+		
+		String strSelectedVehicle = scanner.nextLine().trim();
+		
+		int selectedVehicle;
+		try {
+			selectedVehicle = Integer.parseInt(strSelectedVehicle);
+		} catch (NumberFormatException e) {
+			System.out.println("\nInvalid selection. Please enter an option from the list of reservations.\n");
+			return;
+		}
+		
+		// ensures user does not select a vehicle that is not listed
+		if (selectedVehicle < 1 || selectedVehicle > driverVehiclesQueryRes.rows.size()) {
+			System.out.println("\nInvalid selection. Please enter an option from the list of vehicles.\n");
+			return;
+		}
+		
+		String selectedVinNumber = driverVehiclesQueryRes.rows.get(selectedVehicle - 1)[0];
+		String vehicleConnectorType = driverVehiclesQueryRes.rows.get(selectedVehicle - 1)[3];
+		
+		// prompt user to input chargerID for charger they want to make a reservation on
 		System.out.print("\nCharger ID: ");
 		
 		Integer chargerID = null;
@@ -283,14 +323,16 @@ public class SqlDml {
 			return;
 		}
 		
-		Timestamp startTime = promptTimestamp(scanner, "Start Time");
-		Timestamp endTime = promptTimestamp(scanner, "End Time");
+		// prompt user to enter start/end time for their requested reservation
+		Timestamp startTime = SqlDmlHelper.promptTimestamp(scanner, "Start Time");
+		Timestamp endTime = SqlDmlHelper.promptTimestamp(scanner, "End Time");
 		
 		if (startTime == null || endTime == null) return;
 		
 		LocalDateTime start = startTime.toLocalDateTime();
 		LocalDateTime end = endTime.toLocalDateTime();
 		
+		// ensures entered times are in the future
 		if (!start.isAfter(LocalDateTime.now()) || !end.isAfter(start) 
 				|| !start.toLocalDate().equals(end.toLocalDate())) {
 			System.out.println("Reservation Error: Must be for future time window and start/end on the same day.");
@@ -311,11 +353,9 @@ public class SqlDml {
 										+ "FROM " + TABLE_PREFIX + "Driver "
 										+ "WHERE email = '" + driverEmail + "'";
 		
-		String connectorTypeSQL = "SELECT " + TABLE_PREFIX + "Vehicle.connectorType, " + TABLE_PREFIX + "Charger.connectorType "
-										+ "FROM " + TABLE_PREFIX + "Vehicle, " + TABLE_PREFIX + "Charger "
-										+ "WHERE " + TABLE_PREFIX + "Vehicle.vinNumber = '" + vinNumber + "' "
-										+ " AND " + TABLE_PREFIX + "Charger.chargerID = " + chargerID
-										+ " AND " + TABLE_PREFIX + "Vehicle.driverEmail = '" + driverEmail + "'";
+		String connectorTypeSQL = "SELECT " + TABLE_PREFIX + "Charger.connectorType "
+										+ "FROM " + TABLE_PREFIX + "Charger "
+										+ "WHERE " + TABLE_PREFIX + "Charger.chargerID = " + chargerID;	
 		
 		String maintenanceStatusSQL = "SELECT COUNT(*) "
 									+ "FROM " + TABLE_PREFIX + "MaintenanceTicket "
@@ -329,15 +369,15 @@ public class SqlDml {
 		
 		String insertSQL = "INSERT INTO " + TABLE_PREFIX + "Reservation "
 							+ "VALUES ('" + driverEmail + "', TO_DATE('" + startTimeStr + "', 'YYYY-MM-DD HH24:MI'), " 
-							+ "TO_DATE('" + endTimeStr + "', 'YYYY-MM-DD HH24:MI'), " + chargerID + ", '" + vinNumber + "') ";
+							+ "TO_DATE('" + endTimeStr + "', 'YYYY-MM-DD HH24:MI'), " + chargerID + ", '" + selectedVinNumber + "') ";
 		
 		String updateDriverHoursSQL = "UPDATE " + TABLE_PREFIX + "Driver"
 									+ " SET weeklyReservationHours = weeklyReservationHours + " + requestedHours
 									+ " WHERE email = '" + driverEmail + "'";
 		
 		// check if planLimit allows for more reservations
-		QueryResult planLimitQueryRes = executeQuery(dbconn, planLimitSQL);
-		QueryResult currentReservationsQueryRes = executeQuery(dbconn, currentReservationsSQL);
+		QueryResult planLimitQueryRes = SqlDmlHelper.executeQuery(dbconn, planLimitSQL);
+		QueryResult currentReservationsQueryRes = SqlDmlHelper.executeQuery(dbconn, currentReservationsSQL);
 		
 		double remainingReservationHours;
 		double planLimit;
@@ -367,16 +407,14 @@ public class SqlDml {
 			return;
 		}
 		
-		// compare connector Types to ensure they match
-		QueryResult connectorTypes = executeQuery(dbconn, connectorTypeSQL);
-		String vehicleConnectorType;
+		// compare connector types on selected vehicle and selected charger to ensure they match
+		QueryResult connectorTypes = SqlDmlHelper.executeQuery(dbconn, connectorTypeSQL);
 		String chargerConnectorType;
 		
 		if (!(connectorTypes == null) && !connectorTypes.rows.isEmpty()) {
-			vehicleConnectorType = connectorTypes.rows.get(0)[0];
-			chargerConnectorType = connectorTypes.rows.get(0)[1];
+			chargerConnectorType = connectorTypes.rows.get(0)[0];
 		} else {
-			System.out.println("Empty query result returned. Please try again.");
+			System.out.println("Charger not found. Please try again.");
 			return;
 		}
 		
@@ -386,7 +424,7 @@ public class SqlDml {
 		}
 		
 		// check if selected charger is undergoing maintenance
-		QueryResult maintenanceStatusQueryRes = executeQuery(dbconn, maintenanceStatusSQL);
+		QueryResult maintenanceStatusQueryRes = SqlDmlHelper.executeQuery(dbconn, maintenanceStatusSQL);
 		String maintenanceStatus;
 		
 		if (!(maintenanceStatusQueryRes == null) && !maintenanceStatusQueryRes.rows.isEmpty()) {
@@ -402,7 +440,7 @@ public class SqlDml {
 		}
 		
 		// check if selected charger has overlapping reservation(s)
-		QueryResult overlappingReservationQueryRes = executeQuery(dbconn, overlappingReservationsSQL);
+		QueryResult overlappingReservationQueryRes = SqlDmlHelper.executeQuery(dbconn, overlappingReservationsSQL);
 		String overlappingReservations;
 		
 		if (!(overlappingReservationQueryRes == null) && !overlappingReservationQueryRes.rows.isEmpty()) {
@@ -417,9 +455,24 @@ public class SqlDml {
 			return;
 		}
 		
-		int rowsInserted = executeUpdate(dbconn, insertSQL);
-		int rowsUpdated = executeUpdate(dbconn, updateDriverHoursSQL);
-		if (rowsInserted > 0 && rowsUpdated > 0) {
+		// insert new reservation into DB
+		int rowsInserted = SqlDmlHelper.executeUpdate(dbconn, insertSQL);
+		
+		
+		// subtract reserved hours from driver's plan if reservation was made for current calendar week
+		LocalDateTime now = LocalDateTime.now();
+		LocalDate thisMonday = now.toLocalDate().minusDays(now.getDayOfWeek().getValue() - 1);
+		LocalDate reservationMonday = start.toLocalDate().minusDays(start.getDayOfWeek().getValue() - 1);
+
+		if (thisMonday.equals(reservationMonday)) {
+		    int rowsUpdated = SqlDmlHelper.executeUpdate(dbconn, updateDriverHoursSQL);
+		    if (rowsUpdated <= 0) {
+		        System.out.println("An issue occurred when updating driver hours.");
+		        return;
+		    }
+		}
+		
+		if (rowsInserted > 0) {
 			System.out.println("Reservation successfully created!");
 		} else {
 			System.out.println("An issue occurred when updating the database. Please try again.");
@@ -428,11 +481,18 @@ public class SqlDml {
 			
 	}
 	
+	// Delete a future reservation that has not been used for a charging session.
 	public static void deleteReservation(Connection dbconn, Scanner scanner) {
 		System.out.println("\n--- Delete a Reservation ---\n");
 		
+		// prompt user to enter email
 		System.out.print("Driver Email: ");
 		String driverEmail = scanner.nextLine().trim();
+		
+		if (driverEmail.isEmpty()) {
+			System.out.println("Please enter a valid email.");
+			return;
+		}
 		
 		String today = LocalDateTime.now().format(TIME_FORMAT);
 		
@@ -452,14 +512,16 @@ public class SqlDml {
 											+ "AND " + TABLE_PREFIX + "Reservation.endTime > " + TABLE_PREFIX + "ChargingSession.startTime"
 										+ ")";
 		
-		QueryResult currentReservationsQueryRes = executeQuery(dbconn, currentReservationsSQL);
+		// check if driver has any current reservations
+		QueryResult currentReservationsQueryRes = SqlDmlHelper.executeQuery(dbconn, currentReservationsSQL);
 		
 		if ((currentReservationsQueryRes == null) || currentReservationsQueryRes.rows.isEmpty()) {
 			System.out.println("You have no unused reservations.");
 			return;
 		}
 		
-		modifiedPrintResults(currentReservationsQueryRes);
+		// display driver's current reservations and allow them to select one for deletion
+		SqlDmlHelper.modifiedPrintResults(currentReservationsQueryRes);
 		System.out.print("\nPlease enter the number of the reservation you would like to delete: ");
 		
 		String strSelectedRes = scanner.nextLine().trim();
@@ -477,6 +539,7 @@ public class SqlDml {
 			return;
 		}
 		
+		// delete selected reservation from DB
 		String selectedRowID = currentReservationsQueryRes.rows.get(selectedRes - 1)[0];
 		String selectedStartTime = currentReservationsQueryRes.rows.get(selectedRes - 1)[1];
 		String selectedEndTime = currentReservationsQueryRes.rows.get(selectedRes - 1)[2];
@@ -484,7 +547,7 @@ public class SqlDml {
 		String deletion = "DELETE FROM " + TABLE_PREFIX + "Reservation "
 						+ "WHERE ROWID = '" + selectedRowID + "'";
 		
-		int rowsRemoved = executeUpdate(dbconn, deletion);
+		int rowsRemoved = SqlDmlHelper.executeUpdate(dbconn, deletion);
 		if (rowsRemoved < 1) {
 			System.out.println("An issue ocurred with the deletion. Please try again.");
 			return;
@@ -493,6 +556,7 @@ public class SqlDml {
 			return;
 		}
 
+		// if deleted reservation was for current week, add deleted reservations hours back to drivers reservation hours for the week (aka refund hours)
 		LocalDateTime selectedReservationStartTime = LocalDateTime.parse(selectedStartTime.substring(0, 16), TIME_FORMAT);
 		LocalDateTime selectedReservationEndTime = LocalDateTime.parse(selectedEndTime.substring(0, 16), TIME_FORMAT);
 		double hoursToRefund = Duration.between(selectedReservationStartTime, selectedReservationEndTime).toMinutes() / 60.0;
@@ -505,13 +569,14 @@ public class SqlDml {
 		    String refundHoursSQL = "UPDATE " + TABLE_PREFIX + "Driver "
 		                          + "SET weeklyReservationHours = weeklyReservationHours - " + hoursToRefund + " "
 		                          + "WHERE email = '" + driverEmail + "'";
-		    executeUpdate(dbconn, refundHoursSQL);
+		    SqlDmlHelper.executeUpdate(dbconn, refundHoursSQL);
 		}
 
 		System.out.println("Your reservation under " + driverEmail + " for " + selectedStartTime + " was successfully deleted.");
 		
 	}
 	
+
 	public static void recordPayment(Connection dbconn, Scanner scanner){
 		System.out.println("\n--- Record a Payment ---\n");
 		
@@ -548,7 +613,7 @@ public class SqlDml {
 				+ "FROM " + TABLE_PREFIX + "Bill " 
 				+ "WHERE driverEmail = '" + email + "' " + "AND paymentStatus = 'Unpaid'";
 		
-		QueryResult bills = executeQuery(dbconn, unpaidBillsSQL);
+		QueryResult bills = SqlDmlHelper.executeQuery(dbconn, unpaidBillsSQL);
 		
 		if (bills == null) {
 			return;
@@ -586,7 +651,7 @@ public class SqlDml {
 		        + "AND sessionStartTime = TO_DATE('" + sessionStartTime + "', 'YYYY-MM-DD HH24:MI:SS') "
 		        + "AND paymentStatus = 'Unpaid'";
 
-		int rowsUpdated = executeUpdate(dbconn, updateBillSQL);
+		int rowsUpdated = SqlDmlHelper.executeUpdate(dbconn, updateBillSQL);
 		if (rowsUpdated == 1) {
 			System.out.println("Payment was successful!");
 		} 
@@ -602,7 +667,7 @@ public class SqlDml {
 		System.out.println("\n--- Update Charging Rates ---\n");
 		
 		String planSQL = "SELECT * "+ "FROM " + TABLE_PREFIX + "Plan ";
-		QueryResult plans = executeQuery(dbconn, planSQL);
+		QueryResult plans = SqlDmlHelper.executeQuery(dbconn, planSQL);
 		
 		if (plans == null) {
 			return;
@@ -614,7 +679,7 @@ public class SqlDml {
 		}
 		
 		System.out.println("\nAvailable Plans: ");
-		printResults(plans);
+		SqlDmlHelper.printResults(plans);
 		
 		System.out.println("\nSelect a planID: ");
 		String planID = scanner.nextLine().trim();
@@ -660,142 +725,399 @@ public class SqlDml {
 		String updateChargingRateSQL = "UPDATE " + TABLE_PREFIX + "Plan " + "SET " + chargingRateColumn 
 				+ " = " + rateEntered + " " + "WHERE planID = " + planID;
 		
-		int rowsUpdated = executeUpdate(dbconn, updateChargingRateSQL);
+		int rowsUpdated = SqlDmlHelper.executeUpdate(dbconn, updateChargingRateSQL);
 		if (rowsUpdated == 1) {
 		    System.out.println("Charging rate successfully updated!");
 		} else {
 		    System.out.println("Failed to update charging rate.");
 		}
 	}
-	
-	public static class QueryResult {
-        public final String[] headers;
-        public final List<String[]> rows;
 
-        public QueryResult(String[] headers, List<String[]> rows) {
-            this.headers = headers;
-            this.rows = rows;
-        }
-    }
-	
-	public static QueryResult executeQuery(Connection dbconn, String query) {
-		Statement stmt = null;
-		ResultSet answer = null;
+	public static void StartAChargingSession(Connection dbconn, Scanner scanner) {
+		// Verify vehicle and charger availability, respect existing reservations, and record the applicable charging rate.
+		
+		System.out.println("\n--- Start a Charging Session ---\n");
+		
+		// prompt user to enter email
+		System.out.print("Driver Email: ");
+		String driverEmail = scanner.nextLine().trim();
+		
+		if (driverEmail.isEmpty()) {
+			System.out.println("Please enter a valid email.");
+			return;
+		}
+		
+		String driverVehiclesSQL = "SELECT vinNumber, make, model, connectorType "
+					                + "FROM " + TABLE_PREFIX + "Vehicle "
+					                + "WHERE driverEmail = '" + driverEmail + "'";
+
+		QueryResult driverVehiclesQueryRes = SqlDmlHelper.executeQuery(dbconn, driverVehiclesSQL);
+		
+		if ((driverVehiclesQueryRes == null) || driverVehiclesQueryRes.rows.isEmpty()) {
+			System.out.println("You have no registered vehicles. Please register a vehicle before starting a charging session.");
+			return;
+		}
+		
+		SqlDmlHelper.modifiedPrintResults(driverVehiclesQueryRes);
+		System.out.print("\nPlease enter the number of the vehicle you would like to start a charging session for: ");
+		
+		String strSelectedVehicle = scanner.nextLine().trim();
+		
+		int selectedVehicle;
 		try {
-			stmt = dbconn.createStatement();
-			answer = stmt.executeQuery(query);
-			
-			ResultSetMetaData answerMetaData = answer.getMetaData();
-			int colCount = answerMetaData.getColumnCount();
-			
-			String[] colHeaders = new String[colCount];
-			for (int i = 0; i < colCount; i++) {
-                colHeaders[i] = answerMetaData.getColumnName(i + 1);
-            }
-			
-			List<String[]> rows = new ArrayList<>();
-			
-			while (answer.next()) {
-				String[] row = new String[colCount];
-				for (int i = 0; i < colCount; i++) {
-					String val = answer.getString(i + 1);
-					if (val != null) row[i] = val;
-					else row[i] = "NULL";
-				}
-				rows.add(row);
-			}
-			
-		return new QueryResult(colHeaders, rows);
-			
-		} catch (SQLException e) { 
-			System.err.println("SQLException: Could not fetch query results.");
-			System.err.println("\tMessage:   " + e.getMessage());
-            System.err.println("\tSQLState:  " + e.getSQLState());
-            System.err.println("\tErrorCode: " + e.getErrorCode());
-		} finally {
-            try {
-                if (answer != null) answer.close();
-                if (stmt != null) stmt.close();
-            } catch (SQLException e) {
-                System.err.println("Warning: Error closing cursor: " + e.getMessage());
-            }
-        }
-		return null;
-	}
-	
-	public static int executeUpdate(Connection dbconn, String sql) {
-		Statement stmt = null;
+			selectedVehicle = Integer.parseInt(strSelectedVehicle);
+		} catch (NumberFormatException e) {
+			System.out.println("\nInvalid selection. Please enter an option from the list of vehicles.\n");
+			return;
+		}
+		
+		if (selectedVehicle < 1 || selectedVehicle > driverVehiclesQueryRes.rows.size()) {
+			System.out.println("\nInvalid selection. Please enter an option from the list of vehicles.\n");
+			return;
+		}
+		
+		String selectedVinNumber = driverVehiclesQueryRes.rows.get(selectedVehicle - 1)[0];
+		String vehicleConnectorType = driverVehiclesQueryRes.rows.get(selectedVehicle - 1)[3];
+		
+		System.out.print("\nCharger ID: ");
+		
+		Integer chargerID = null;
+		
 		try {
-			stmt = dbconn.createStatement();
-			return stmt.executeUpdate(sql);
-		} catch (SQLException e) {
-			System.err.println("SQLException: Could not execute update.");
-			System.err.println("\tMessage:   " + e.getMessage());
-			System.err.println("\tSQLState:  " + e.getSQLState());
-			System.err.println("\tErrorCode: " + e.getErrorCode());
-			return -1;
-		} finally {
-			try {
-				if (stmt != null) stmt.close();
-			} catch (SQLException e) {
-				System.err.println("Warning: Error closing statement: " + e.getMessage());
-			}
+			chargerID = Integer.parseInt(scanner.nextLine().trim());
+		} catch (NumberFormatException e) {
+			System.out.println("Invalid chargerID input. Please input a number");
+			return;
+		}
+		
+		String connectorTypeSQL = "SELECT " + TABLE_PREFIX + "Charger.connectorType "
+								+ "FROM " + TABLE_PREFIX + "Charger "
+								+ "WHERE " + TABLE_PREFIX + "Charger.chargerID = " + chargerID;	
+		
+		String maintenanceStatusSQL = "SELECT COUNT(*) "
+									+ "FROM " + TABLE_PREFIX + "MaintenanceTicket "
+									+ "WHERE chargerID = " + chargerID + " AND resolutionDate IS NULL";
+		
+		String overlappingSessionsSQL = "SELECT COUNT(*) "
+										+ "FROM " + TABLE_PREFIX + "ChargingSession "
+										+ "WHERE chargerID = " + chargerID 
+										+ " AND endTime IS NULL";
+		
+		String overlappingVehicleUseSQL = "SELECT COUNT(*) "
+										+ "FROM " + TABLE_PREFIX + "ChargingSession "
+										+ "WHERE vinNumber = '" + selectedVinNumber + "'" 
+										+ " AND endTime IS NULL";
+		
+		String today = LocalDateTime.now().format(TIME_FORMAT);
+		
+		String driverUsingReservationSQL = "SELECT startTime "
+						                + "FROM " + TABLE_PREFIX + "Reservation "
+						                + "WHERE chargerID = " + chargerID 
+						                + " AND startTime <= TO_DATE('" + today + "', 'YYYY-MM-DD HH24:MI')" 
+						                + " AND endTime > TO_DATE('" + today + "', 'YYYY-MM-DD HH24:MI') "
+						                + "AND driverEmail = '" + driverEmail + "'"
+						                + " AND vinNumber = '" + selectedVinNumber + "'";
+
+		
+		String overlappingReservationsSQL = "SELECT COUNT(*) "
+										+ "FROM " + TABLE_PREFIX + "Reservation "
+										+ "WHERE chargerID = " + chargerID 
+										+ " AND startTime <= TO_DATE('" + today + "', 'YYYY-MM-DD HH24:MI')" 
+										+ " AND endTime > TO_DATE('" + today + "', 'YYYY-MM-DD HH24:MI') "
+										+ "AND driverEmail <> '" + driverEmail + "'";
+		
+		String chargingLvlSQL = "SELECT chargingLvl "
+								+ "FROM " + TABLE_PREFIX + "Charger "
+								+ "WHERE chargerID = " + chargerID;
+		
+		// compare connector Types to ensure they match
+		QueryResult connectorTypes = SqlDmlHelper.executeQuery(dbconn, connectorTypeSQL);
+		String chargerConnectorType;
+		
+		if (!(connectorTypes == null) && !connectorTypes.rows.isEmpty()) {
+			chargerConnectorType = connectorTypes.rows.get(0)[0];
+		} else {
+			System.out.println("Charger not found. Please try again.");
+			return;
+		}
+		
+		if (!vehicleConnectorType.equals(chargerConnectorType)) {
+			System.out.println("Selected charger does not match selected vehicles connector type. Please try again and select another charger.");
+			return;
+		}
+		
+		// check if selected charger is undergoing maintenance
+		QueryResult maintenanceStatusQueryRes = SqlDmlHelper.executeQuery(dbconn, maintenanceStatusSQL);
+		String maintenanceStatus;
+		
+		if (!(maintenanceStatusQueryRes == null) && !maintenanceStatusQueryRes.rows.isEmpty()) {
+			maintenanceStatus = maintenanceStatusQueryRes.rows.get(0)[0];
+		} else {
+			System.out.println("Empty query result returned. Please try again.");
+			return;
+		}
+		
+		if (!maintenanceStatus.equals("0")) {
+			System.out.println("Selected charger is undergoing maintenance. Please try again and select another charger.");
+			return;
+		}
+		
+		// ensure there are no overlapping sessions on the selected charger
+		QueryResult overlappingSessionsQueryRes = SqlDmlHelper.executeQuery(dbconn, overlappingSessionsSQL);
+		if (overlappingSessionsQueryRes == null || overlappingSessionsQueryRes.rows.isEmpty()) {
+			System.out.println("Empty query result returned. Please try again.");
+			return;
+		} else if (!(overlappingSessionsQueryRes.rows.get(0)[0].equals("0"))) {
+			System.out.println("Selected charger is currently in use. Please select a different charger.");
+			return;
+		}
+		
+		// check if driver has reservation on charger for this time
+		boolean driverUsingReservation = false;
+		String reservationStartTime = null;
+		
+		QueryResult driverUsingReservationQueryRes = SqlDmlHelper.executeQuery(dbconn, driverUsingReservationSQL);
+		if (driverUsingReservationQueryRes == null) {
+			return;
+		} else if (!driverUsingReservationQueryRes.rows.isEmpty()) {
+			driverUsingReservation = true;
+			reservationStartTime = driverUsingReservationQueryRes.rows.get(0)[0];
+		}
+		
+		// ensure there are no overlapping reservations on the selected charger
+		QueryResult overlappingReservationsQueryRes = SqlDmlHelper.executeQuery(dbconn, overlappingReservationsSQL);
+		if (overlappingReservationsQueryRes == null || overlappingReservationsQueryRes.rows.isEmpty()) {
+			System.out.println("Empty query result returned. Please try again.");
+			return;
+		} else if (!(overlappingReservationsQueryRes.rows.get(0)[0].equals("0"))) {
+			System.out.println("Selected charger has overlapping reservation(s). Please try again and select another charger.");
+			return;
+		}
+		
+		// ensure the vehicle is not in use
+		QueryResult overlappingVehicleUseQueryRes = SqlDmlHelper.executeQuery(dbconn, overlappingVehicleUseSQL);
+		if (overlappingVehicleUseQueryRes == null || overlappingVehicleUseQueryRes.rows.isEmpty()) {
+			System.out.println("Empty query result returned. Please try again.");
+			return;
+		} else if (!(overlappingVehicleUseQueryRes.rows.get(0)[0].equals("0"))) {
+			System.out.println("Selected vehicle is already in a charging session.");
+			return;
+		}
+		
+		// get charging level of selected charger
+		QueryResult chargingLvlQueryRes = SqlDmlHelper.executeQuery(dbconn, chargingLvlSQL);
+		if (chargingLvlQueryRes == null || chargingLvlQueryRes.rows.isEmpty()) {
+			System.out.println("Empty query result returned. Please try again.");
+			return;
+		} 
+		
+		String chargingLvl = chargingLvlQueryRes.rows.get(0)[0];
+		
+		String chargingRateSQL;
+		
+		// get charging rate based on driver's plan and charger chargingLvl
+		if (chargingLvl.equals("DC Fast")) {
+			chargingRateSQL = "SELECT " + TABLE_PREFIX + "Plan.pricePerKWhDC "
+							+ "FROM " + TABLE_PREFIX + "Plan "
+							+ "JOIN " + TABLE_PREFIX + "Driver ON " + TABLE_PREFIX + "Driver.planID = "
+							+ TABLE_PREFIX + "Plan.planID "
+							+ "WHERE " + TABLE_PREFIX + "Driver.email = '" + driverEmail + "'";
+		} else {
+			chargingRateSQL = "SELECT " + TABLE_PREFIX + "Plan.pricePerKWhLvl2 "
+					+ "FROM " + TABLE_PREFIX + "Plan "
+					+ "JOIN " + TABLE_PREFIX + "Driver ON " + TABLE_PREFIX + "Driver.planID = "
+					+ TABLE_PREFIX + "Plan.planID "
+					+ "WHERE " + TABLE_PREFIX + "Driver.email = '" + driverEmail + "'";
+		}
+		
+		QueryResult chargingRateQueryRes = SqlDmlHelper.executeQuery(dbconn, chargingRateSQL);
+		if (chargingRateQueryRes == null || chargingRateQueryRes.rows.isEmpty()) {
+			System.out.println("Empty query result returned. Please try again.");
+			return;
+		} 
+		
+		double chargingRate;
+		try {
+			chargingRate = Double.parseDouble(chargingRateQueryRes.rows.get(0)[0]); 
+			
+		} catch (NumberFormatException e) {
+			System.out.println("Invalid information was entered into database.");
+			return;
+		}
+		
+		// insert new session into ChargingSessions table
+				
+		String resEmailVal = "NULL";
+		String resStartVal = "NULL";
+
+		if (driverUsingReservation && reservationStartTime != null) {
+		    resEmailVal = "'" + driverEmail + "'";
+		    resStartVal = "TO_DATE('" + reservationStartTime.substring(0, 16) + "', 'YYYY-MM-DD HH24:MI')";
+		}
+
+		String insertSessionSQL = "INSERT INTO " + TABLE_PREFIX + "ChargingSession "
+		                        + "VALUES (" + chargerID + ", "
+		                        + "TO_DATE('" + today + "', 'YYYY-MM-DD HH24:MI'), "
+		                        + "NULL, NULL, " + chargingRate + ", "
+		                        + "'" + selectedVinNumber + "', "
+		                        + resEmailVal + ", " + resStartVal + ")";
+
+		int rowsInserted = SqlDmlHelper.executeUpdate(dbconn, insertSessionSQL);
+		if (rowsInserted > 0) {
+		    System.out.println("Charging session started on Charger " + chargerID + " at $" + chargingRate + "/kWh!");
+		} else {
+		    System.out.println("Failed to start charging session. Please try again.");
 		}
 	}
 	
-	public static void printResults(QueryResult result) {
-		if (result == null) return;
+	public static void EndAChargingSession(Connection dbconn, Scanner scanner) {
+		// Record the end time and energy delivered, calculate the session cost, and create the corresponding charge (bill)
+		System.out.println("\n --- End A Charging Session --- \n");
 		
-		if (result.rows.isEmpty()) {
-            System.out.println("No matching records found.\n");
-            return;
-        }
-
-        // print column headers
-        for (String header : result.headers) {
-            System.out.printf("%-22s", header);
-        }
-        System.out.println();
-
-        // print rows
-        for (String[] row : result.rows) {
-            for (String cell : row) {
-                System.out.printf("%-22s", cell);
-            }
-            System.out.println();
-        }
-        System.out.println();
-    }
-	
-	public static void modifiedPrintResults(QueryResult result) {
-		if (result == null) return;
+		// prompt user to enter email
+		System.out.print("Driver Email: ");
+		String driverEmail = scanner.nextLine().trim();
 		
-		if (result.rows.isEmpty()) {
-            System.out.println("No matching records found.\n");
-            return;
-        }
+		if (driverEmail.isEmpty()) {
+			System.out.println("Please enter a valid email.");
+			return;
+		}
+		
+		String driverVehiclesInSessionSQL = "SELECT v.vinNumber, v.make, v.model, v.connectorType, "
+							                + "cs.chargerID, cs.startTime, cs.costPerKWh "
+							                + "FROM " + TABLE_PREFIX + "Vehicle v "
+							                + "JOIN " + TABLE_PREFIX + "ChargingSession cs "
+							                + "ON v.vinNumber = cs.vinNumber "
+							                + "WHERE v.driverEmail = '" + driverEmail + "' "
+							                + "AND cs.endTime IS NULL";
 
-        // print column headers
-		System.out.print("   ");
-        for (int i = 0; i < result.headers.length; i ++) {
-            System.out.printf("%-22s", result.headers[i]);
-        }
-        System.out.println();
+		// check if user has vehicles currently in charging sessions
+		QueryResult driverVehiclesQueryRes = SqlDmlHelper.executeQuery(dbconn, driverVehiclesInSessionSQL);
+		
+		if ((driverVehiclesQueryRes == null) || driverVehiclesQueryRes.rows.isEmpty()) {
+		System.out.println("You have no vehicles currently in a charging session.");
+		return;
+		}
+		
+		SqlDmlHelper.modifiedPrintResults(driverVehiclesQueryRes);
+		System.out.print("\nPlease enter the number of the vehicle you would like to end the charging session for: ");
+		
+		String strSelectedVehicle = scanner.nextLine().trim();
+		
+		int selectedVehicle;
+		try {
+			selectedVehicle = Integer.parseInt(strSelectedVehicle);
+		} catch (NumberFormatException e) {
+			System.out.println("\nInvalid selection. Please enter an option from the list of vehicles in charging sessions.\n");
+			return;
+		}
+		
+		if (selectedVehicle < 1 || selectedVehicle > driverVehiclesQueryRes.rows.size()) {
+			System.out.println("\nInvalid selection. Please enter an option from the list of vehicles.\n");
+			return;
+		}
+		
+		// extract chosen vehicle vinNumber and chargerID
+		String selectedVinNumber = driverVehiclesQueryRes.rows.get(selectedVehicle - 1)[0];
+		
+		int chargerID = Integer.parseInt(driverVehiclesQueryRes.rows.get(selectedVehicle - 1)[4]);
+		
+		// extract startTime and costPerKWh from query on ChargingSession
+		String startTime = driverVehiclesQueryRes.rows.get(selectedVehicle - 1)[5].substring(0, 16);
+		String costPerKWh = driverVehiclesQueryRes.rows.get(selectedVehicle - 1)[6];
+		
+		String chargingLvlSQL = "SELECT chargingLvl "
+								+ "FROM " + TABLE_PREFIX + "Charger "
+								+ "WHERE chargerID = " + chargerID; 
+		
+		double costPerKWhDouble;
+		
+		try {
+			costPerKWhDouble = Double.parseDouble(costPerKWh);
+		} catch (NumberFormatException e) {
+			System.out.println("\nInvalid data was entered into database.\n");
+			return;
+		}
+		
+		// get charging level of selected charger
+		QueryResult chargingLvlQueryRes = SqlDmlHelper.executeQuery(dbconn, chargingLvlSQL);
+		if (chargingLvlQueryRes == null || chargingLvlQueryRes.rows.isEmpty()) {
+			System.out.println("Empty query result returned. Please try again.");
+			return;
+		} 
+		
+		String chargingLvl = chargingLvlQueryRes.rows.get(0)[0];
+		
+		double energyDeliveredPerMin;
+		
+		// Level 2 Charger: delivers 0.1 kWh per minute
+		if (chargingLvl.equals("Level 2")) {
+			energyDeliveredPerMin = 0.1;
+			
+		// DC Charger: delivers 2.5 kWh per minute
+		} else {
+			energyDeliveredPerMin = 2.5;
+		}
+		LocalDateTime startTimeLDT = LocalDateTime.parse(startTime, TIME_FORMAT);
 
-        // print rows
-        int i = 0;
-        for (String[] row : result.rows) {
-        	System.out.print((i + 1) + ". ");
-            for (int j = 1; j < row.length; j++) {
-                System.out.printf("%-22s", row[j]);
-            }
-        	i++;
-            System.out.println();
-        }
-        System.out.println();
-    }
-	
-	/*
+		LocalDateTime timeEnded = LocalDateTime.now();
+		
+		// if user immediately ends a charging session, pads to 1 minute
+		if (!timeEnded.isAfter(startTimeLDT) || timeEnded.format(TIME_FORMAT).equals(startTime)) {
+		    timeEnded = startTimeLDT.plusMinutes(1);
+		}
+		String timeEndedStr = timeEnded.format(TIME_FORMAT);
+		
+		
+		double sessionDurationMinutes = Duration.between(startTimeLDT, timeEnded).toMinutes();
+		
+		double energyDelivered = sessionDurationMinutes * energyDeliveredPerMin;
+		
+		double sessionCost = energyDelivered * costPerKWhDouble;
+		
+		// update charging session with endTime and energyUsed
+		
+		
+		String updateChargingSessionSQL = "UPDATE " + TABLE_PREFIX + "ChargingSession"
+										+ " SET endTime = TO_DATE('" + timeEndedStr + "', 'YYYY-MM-DD HH24:MI')"
+										+ ", energyUsed = " + energyDelivered
+										+ " WHERE chargerID = " + chargerID 
+										+ " AND startTime = TO_DATE('" + startTime + "', 'YYYY-MM-DD HH24:MI')";
+		
+		int rowsUpdated = SqlDmlHelper.executeUpdate(dbconn, updateChargingSessionSQL);
+		
+		if (rowsUpdated <= 0) {
+	        System.out.println("An issue occurred when updating specified charging session.");
+	        return;
+	    } else if (rowsUpdated > 1) {
+	    	System.out.println("More than one charging session was updated. DB error.");
+	        return;
+	    }
+		
+		// create and insert new bill into DB
+		
+		// chargerID, sessionStartTime, dateIssued as ChargingSession.endTime, amount as sessionCost, paymentStatus as 'Unpaid', paymentDate as NULL, driverEmail
+		String insertionSQL = "INSERT INTO " + TABLE_PREFIX + "Bill "
+							+ "VALUES(" + chargerID + ", TO_DATE('" + startTime + "', 'YYYY-MM-DD HH24:MI'), " + sessionCost
+							+ ", TO_DATE('" + timeEndedStr + "', 'YYYY-MM-DD HH24:MI'), 'Unpaid', "
+							+ "NULL, '" + driverEmail + "')";
+		
+		int rowsInserted = SqlDmlHelper.executeUpdate(dbconn, insertionSQL);
+		if (rowsInserted <= 0) {
+	        System.out.println("An issue occurred when creating a new Bill.");
+	        return;
+	    } else if (rowsInserted > 1) {
+	    	System.out.println("More than one Bill was created. DB error.");
+	        return;
+	    }
+		
+		System.out.println("Charging session for vehicle " + selectedVinNumber + " successfully ended at " + timeEndedStr + "!");
+		
+		String roundedSessionCost = String.format("%.2f", sessionCost);
+		System.out.println("A bill of $" + roundedSessionCost + " has been issued to " + driverEmail);
+		
+	}
+  /*
 	 * planIDExists(QueryResult plans, String planID)
 	 * 
 	 * Purpose: Checks if a plan exists with the corresponding ID. 
