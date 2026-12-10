@@ -5,7 +5,7 @@ import java.sql.Statement;
 import java.util.Scanner;
 import java.sql.Timestamp;
 import java.time.Duration;
-import java.time.format;
+//import java.time.format;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -22,7 +22,7 @@ import java.util.List;
 
 public class ResolveTicketDML {
     private static final String TABLE_PREFIX = "rubygilliland.";
-    DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy:MM:dd:HH:mm");
+    private static final DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy:MM:dd:HH:mm");
     /*
      * resolveTicket(Connection dbconn, Scanner scanner)
      *
