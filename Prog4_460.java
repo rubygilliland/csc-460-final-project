@@ -253,7 +253,7 @@ public class Prog4_460 {
 	 * Returns: void.
 	 */
 	private static void displayQueryOptions() {
-		System.out.println(" --- Query Options for Utkarsh’s Favorite Company"
+		System.out.println("\n --- Query Options for Utkarsh’s Favorite Company"
 								+ " Charging Network DBMS ---\n");
 		
 		System.out.println("11. For a given station and date range, list each charger with its number of completed sessions, total energy\n"
@@ -269,6 +269,6 @@ public class Prog4_460 {
 		System.out.println("14. For a given city, list each technician based in that city along with the total number \n"
 						+ "of maintenance tickets assigned to them, and the number of resolved tickets.\n");
 		
-		System.out.println("15. Quit");
+		System.out.println("15. Quit\n");
 	}
 }
