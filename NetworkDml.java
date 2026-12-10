@@ -9,7 +9,7 @@ import java.util.Scanner;
 
 public class NetworkDml {
 	private static final String TABLE_PREFIX = "rubygilliland.";
-	static DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy:MM:dd:HH:mm");
+	private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 	
 	/*
 	 * recordPayment(Connection dbconn, Scanner scanner)
@@ -488,59 +488,98 @@ public class NetworkDml {
      *
      * Returns: void.
      */
-    public static void resolveTicket(Connection dbconn, Scanner scanner){
+	public static void resolveTicket(Connection dbconn, Scanner scanner) {
         System.out.println("\n--- Resolve a Ticket ---\n");
+        
+     // display all currently open maintenance tickets
+        String openTicketsSQL = "SELECT chargerID, ticketID, issueCategory, openDate, technicianID "
+                				+ "FROM " + TABLE_PREFIX + "MaintenanceTicket "
+                				+ "WHERE resolutionDate IS NULL "
+                				+ "ORDER BY openDate, chargerID, ticketID";
 
-        //collects chargerID and TicketID for the correct ticket to resolve
-        System.out.println("Enter ticket's Charger ID: ");
-        String chargerID = scanner.nextLine().trim();
+        QueryResult openTicketsRes = SqlDmlHelper.executeQuery(dbconn, openTicketsSQL);
+        if (openTicketsRes == null) {
+            return;
+        }
+        if (openTicketsRes.rows.isEmpty()) {
+            System.out.println("There are currently no open maintenance tickets.");
+            return;
+        }
 
-        System.out.println("Enter the ticket ID: ");
-        String ticketID = scanner.nextLine().trim();
+        System.out.println("Open Maintenance Tickets:");
+        SqlDmlHelper.printResults(openTicketsRes);
+
+        // collects chargerID and ticketID for the correct ticket to resolve
+        System.out.print("Enter ticket's Charger ID: ");
+        String chargerIDStr = scanner.nextLine().trim();
+
+        System.out.print("Enter the ticket ID: ");
+        String ticketIDStr = scanner.nextLine().trim();
+
+        if (chargerIDStr.isEmpty() || ticketIDStr.isEmpty()) {
+            System.out.println("Charger ID and Ticket ID are required.");
+            return;
+        }
+
+        int chargerID;
+        int ticketID;
+        try {
+            chargerID = Integer.parseInt(chargerIDStr);
+            ticketID = Integer.parseInt(ticketIDStr);
+        } catch (NumberFormatException e) {
+            System.out.println("Charger ID and Ticket ID must be valid integers.");
+            return;
+        }
 
         // collects the open date of the ticket
         String ticketOpenDateSQL = "SELECT t.openDate "
                 + "FROM " + TABLE_PREFIX + "MaintenanceTicket t "
-                + "WHERE t.chargerID = '" + chargerID +"' "
-                + "AND t.ticketID = '" + ticketID +"' "
+                + "WHERE t.chargerID = " + chargerID + " "
+                + "AND t.ticketID = " + ticketID + " "
                 + "AND t.resolutionDate IS NULL";
 
         QueryResult ticketOpenDateQueryRes = SqlDmlHelper.executeQuery(dbconn, ticketOpenDateSQL);
 
-        if ((ticketOpenDateQueryRes.rows.get(0)[0] == null || ticketOpenDateQueryRes.rows.isEmpty())) {
+        if (ticketOpenDateQueryRes == null || ticketOpenDateQueryRes.rows.isEmpty()
+                || "NULL".equals(ticketOpenDateQueryRes.rows.get(0)[0])) {
             System.out.println("Ticket does not exist or is already closed.");
             return;
         }
 
         // collects resolution date
-        System.out.println("Enter resolution date (form: yyyy:MM:dd:HH:mm): ");
-        String endDate = scanner.nextLine().trim();
-
-        // put this here because repairNotes might be empty
-        if (chargerID.isEmpty() || ticketID.isEmpty() || endDate.isEmpty()) {
-            System.out.println("One or more fields were left blank, all fields are required.");
+        Timestamp closeTimestamp = SqlDmlHelper.promptTimestamp(scanner, "Resolution Date");
+        if (closeTimestamp == null) {
             return;
         }
 
-        //collects repair notes
-        System.out.println("Provide any repair notes (leave blank if none): ");
-        String repairNotes = scanner.nextLine().trim();
+        // collects repair notes
+        System.out.print("Provide any repair notes (leave blank if none): ");
+        String repairNotes = scanner.nextLine().trim().replace("'", "''");
 
-
-        LocalDateTime openDateObject = LocalDateTime.parse(ticketOpenDateQueryRes.rows.get(0)[0], formatter);
-        LocalDateTime closeDateObject = LocalDateTime.parse(endDate, formatter);
-
+        String openDateStr = ticketOpenDateQueryRes.rows.get(0)[0].substring(0, 16);
+        LocalDateTime openDateObject = LocalDateTime.parse(openDateStr, TIME_FORMAT);
+        LocalDateTime closeDateObject = closeTimestamp.toLocalDateTime();
 
         // checks if open date is before close date
         if (openDateObject.isAfter(closeDateObject)) {
-            System.out.println("Cannot proceed as resolution Date is earlier than the ticket open date");
+            System.out.println("Cannot proceed as resolution date is earlier than the ticket open date.");
             return;
         }
 
+        String endDateFormatted = closeDateObject.format(TIME_FORMAT);
+        String repairNotesSQL = "";
+        if (repairNotes.isEmpty()) {
+            repairNotes = "NULL";
+        } else {
+        	repairNotesSQL = "'" + repairNotes + "'";
+        }
+
         // updates the repair notes and sets the resolution date
-        String updateTicketSQL = "UPDATE " + TABLE_PREFIX + "MaintenanceTicket " + "SET resolutionDate = '"
-                + endDate + "', " + "repairNotes = '" + repairNotes + "' " + "WHERE chargerID = '"
-                + chargerID + "' " + "AND ticketID = '" + ticketID + "'";
+        String updateTicketSQL = "UPDATE " + TABLE_PREFIX + "MaintenanceTicket "
+                + "SET resolutionDate = TO_DATE('" + endDateFormatted + "', 'YYYY-MM-DD HH24:MI'), "
+                + "repairNotes = " + repairNotesSQL + " "
+                + "WHERE chargerID = " + chargerID + " "
+                + "AND ticketID = " + ticketID;
 
         int rowsUpdated = SqlDmlHelper.executeUpdate(dbconn, updateTicketSQL);
         if (rowsUpdated >= 1) {
